@@ -821,12 +821,12 @@
           const line = String(e.data);
           if (line.indexOf('score cp ') !== -1) {
             const m = line.match(/score cp (-?\d+)/);
-            if (m) lastScore = parseInt(m[1], 10) * (turnSide === 'w' ? 1 : -1);
+            if (m) lastScore = parseInt(m[1], 10);
           } else if (line.indexOf('score mate ') !== -1) {
             const m = line.match(/score mate (-?\d+)/);
             if (m) {
               const mateIn = parseInt(m[1], 10);
-              lastScore = (mateIn === 0 ? -10000 : (mateIn > 0 ? 10000 : -10000)) * (turnSide === 'w' ? 1 : -1);
+              lastScore = (mateIn === 0 ? -10000 : (mateIn > 0 ? 10000 : -10000);
             }
           } else if (line.indexOf('bestmove') === 0) {
             if (!done) {
@@ -845,25 +845,12 @@
     function classifyMove(moveIndex, side, cpLoss, prevScore, newScore, moveObj) {
       if (moveObj.san && moveObj.san.indexOf('#') !== -1) return { label: 'Brilliant !!', cls: 'b-brilliant' };
       if (moveIndex < 8 && cpLoss <= 90) return { label: 'Book', cls: 'b-book' };
-      const swingForMover = side === 'w' ? (newScore - prevScore) : (prevScore - newScore);
+            const swingForMover = newScore - prevScore;
       const isSacrifice = moveObj.captured === null && (moveObj.piece.charAt(1) === 'Q' || moveObj.piece.charAt(1) === 'R' || moveObj.piece.charAt(1) === 'B' || moveObj.piece.charAt(1) === 'N');
       if (cpLoss <= 25 && swingForMover >= 200 && isSacrifice) return { label: 'Brilliant !!', cls: 'b-brilliant' };
       if (cpLoss <= 35 && swingForMover >= 120) return { label: 'Great !', cls: 'b-great' };
       if (cpLoss <= 140) return { label: 'Good', cls: 'b-good' };
       if (cpLoss <= 280) return { label: 'Mistake ?', cls: 'b-mistake' };
-      return { label: 'Blunder ??', cls: 'b-blunder' };
-    }
-
-
-    
-    function classifyMove(moveIndex, side, cpLoss, prevScore, newScore, moveObj) {
-      if (moveIndex < 6 && cpLoss <= 35) return { label: 'Book', cls: 'b-book' };
-      const swingForMover = side === 'w' ? (newScore - prevScore) : (prevScore - newScore);
-      const isSacrifice = moveObj.captured === null && (moveObj.piece.charAt(1) === 'Q' || moveObj.piece.charAt(1) === 'R' || moveObj.piece.charAt(1) === 'B' || moveObj.piece.charAt(1) === 'N');
-      if (cpLoss <= 10 && swingForMover >= 150 && isSacrifice) return { label: 'Brilliant !!', cls: 'b-brilliant' };
-      if (cpLoss <= 15 && swingForMover >= 100) return { label: 'Great !', cls: 'b-great' };
-      if (cpLoss <= 60) return { label: 'Good', cls: 'b-good' };
-      if (cpLoss <= 160) return { label: 'Mistake ?', cls: 'b-mistake' };
       return { label: 'Blunder ??', cls: 'b-blunder' };
     }
 
@@ -894,10 +881,10 @@
       for (let i = 0; i < game.history.length; i++) {
         const mv = game.history[i];
         const side = mv.piece.charAt(0);
-        const before = evals[i];
-        const after = evals[i + 1];
-        const cpLoss = side === 'w' ? Math.max(0, before - after) : Math.max(0, after - before);
-        const tag = classifyMove(i, side, cpLoss, before, after, mv);
+                const before = evals[i];
+        const afterForMover = -evals[i + 1];
+        const cpLoss = Math.max(0, before - afterForMover);
+        const tag = classifyMove(i, side, cpLoss, before, afterForMover, mv);
 
         const row = document.createElement('div');
         row.className = 'review-row';
