@@ -51,6 +51,16 @@
     .code-input { background: #161512; border: 1px solid #4b4844; color: #fff; font-family: monospace; font-size: 26px; font-weight: 700; letter-spacing: 6px; text-align: center; padding: 12px; border-radius: 6px; width: 100%; outline: none; }
     .code-input:focus { border-color: #81b64c; }
     .modal-msg { font-size: 13px; color: #bababa; min-height: 18px; }
+    /* Game Review Badges & Modal */
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 800; margin-left: 6px; color: #fff; }
+    .b-book { background: #a88865; }
+    .b-brilliant { background: #1baca6; }
+    .b-great { background: #5c8bb0; }
+    .b-good { background: #81b64c; }
+    .b-mistake { background: #e6912c; }
+    .b-blunder { background: #ca3431; }
+    .review-list { max-height: 280px; overflow-y: auto; text-align: left; background: #161512; border-radius: 6px; padding: 10px; font-family: monospace; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+    .review-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #262522; padding-bottom: 4px; }
 
     @media (max-width: 768px) {
       body { flex-direction: column; }
@@ -132,8 +142,17 @@
           <button class="sec" id="undoBtn">&#8617; Takeback</button>
           <button class="sec" id="flipBtn">&#8645; Flip Board</button>
         </div>
+               <button class="sec" id="reviewBtn" style="display:none;background:#5c8bb0;color:#fff;">&#128269; Game Review</button>
         <button class="play" id="newBtn">New Game</button>
       </div>
+    </div>
+  </div>
+  <div class="modal-bg" id="reviewModal">
+    <div class="modal-card" style="max-width:400px;">
+      <div class="modal-title">Stockfish Game Review</div>
+      <div class="modal-msg" id="reviewStatus">Ready to analyze match...</div>
+      <div class="review-list" id="reviewList"></div>
+      <button class="sec" id="btnCloseReview">Close</button>
     </div>
   </div>
   <script>
@@ -394,7 +413,34 @@
         this.epTarget = snap.epTarget;
         this.history = snap.history;
         return true;
+      }      toFEN() {
+        const rows = new Array();
+        for (let r = 0; r < 8; r++) {
+          let empty = 0;
+          let rowStr = '';
+          for (let c = 0; c < 8; c++) {
+            const p = this.board[r][c];
+            if (!p) {
+              empty++;
+            } else {
+              if (empty > 0) { rowStr += empty; empty = 0; }
+              const ch = p.charAt(1);
+              rowStr += p.charAt(0) === 'w' ? ch.toUpperCase() : ch.toLowerCase();
+            }
+          }
+          if (empty > 0) rowStr += empty;
+          rows.push(rowStr);
+        }
+        let cStr = '';
+        if (this.castling.wK) cStr += 'K';
+        if (this.castling.wQ) cStr += 'Q';
+        if (this.castling.bK) cStr += 'k';
+        if (this.castling.bQ) cStr += 'q';
+        if (!cStr) cStr = '-';
+        const epStr = this.epTarget ? this.sqName(this.epTarget.r, this.epTarget.c) : '-';
+        return rows.join('/') + ' ' + this.turn + ' ' + cStr + ' ' + epStr + ' 0 ' + (Math.floor(this.history.length / 2) + 1);
       }
+
     }
     const game = new ChessEngine();
     const boardEl = document.getElementById('board');
@@ -504,18 +550,34 @@
       updateClocks();
     }
 
-    function updateStatus() {
+        function updateStatus() {
       const legalCount = game.legalMoves(null).length;
       const inChk = game.inCheck(game.board, game.turn);
       const side = game.turn === 'w' ? 'White' : 'Black';
+      const reviewBtn = document.getElementById('reviewBtn');
 
       if (legalCount === 0) {
-        statusEl.textContent = inChk ? ('Checkmate! ' + (side === 'White' ? 'Black' : 'White') + ' wins.') : 'Draw — Stalemate!';
-      } else if (modeEl.value === 'online') {
-        const isMyTurn = game.turn === myColor;
-        statusEl.textContent = (isMyTurn ? 'Your turn (' : "Friend's turn (") + side + ')' + (inChk ? ' — Check!' : '');
+        reviewBtn.style.display = 'block';
+        if (inChk) {
+          const winnerColor = game.turn === 'w' ? 'b' : 'w';
+          if (modeEl.value === 'online') {
+            statusEl.textContent = (winnerColor === myColor) ? 'You won!' : 'You lost,';
+          } else if (modeEl.value === 'ai') {
+            statusEl.textContent = (winnerColor === 'w') ? 'You won!' : 'You lost,';
+          } else {
+            statusEl.textContent = (winnerColor === 'w' ? 'White' : 'Black') + ' won!';
+          }
+        } else {
+          statusEl.textContent = 'Draw — Stalemate!';
+        }
       } else {
-        statusEl.textContent = side + ' to move' + (inChk ? ' (Check!)' : '');
+        reviewBtn.style.display = 'none';
+        if (modeEl.value === 'online') {
+          const isMyTurn = game.turn === myColor;
+          statusEl.textContent = (isMyTurn ? 'Your turn (' : "Friend's turn (") + side + ')' + (inChk ? ' — Check!' : '');
+        } else {
+          statusEl.textContent = side + ' to move' + (inChk ? ' (Check!)' : '');
+        }
       }
 
       const movesText = new Array();
@@ -528,6 +590,7 @@
       pgnEl.textContent = movesText.join('  ');
       pgnEl.scrollTop = pgnEl.scrollHeight;
     }
+
 
     function botMove() {
       const moves = game.legalMoves(null);
@@ -688,6 +751,102 @@
     document.getElementById('navFlip').onclick = flipFn;
 
     reset(false);
-  </script>
+  
+    // --- Post-Game Stockfish Move Review ---
+    const reviewModal = document.getElementById('reviewModal');
+    const reviewStatus = document.getElementById('reviewStatus');
+    const reviewList = document.getElementById('reviewList');
+    let sfWorker = null;
+
+    function initStockfish() {
+      if (sfWorker) return sfWorker;
+      const sfUrl = 'https://cdnjs.' + 'cloudflare.com' + '/ajax/libs/stockfish.js/10.0.2/stockfish.js';
+      const blob = new Blob(["importScripts('" + sfUrl + "');"], { type: 'application/javascript' });
+      sfWorker = new Worker(URL.createObjectURL(blob));
+      return sfWorker;
+    }
+
+    function evalPosition(worker, fen) {
+      return new Promise(function(resolve) {
+        let lastScore = 0;
+        const turnSide = fen.split(' ')[1];
+        worker.onmessage = function(e) {
+          const line = String(e.data);
+          if (line.indexOf('score cp ') !== -1) {
+            const m = line.match(/score cp (-?\d+)/);
+            if (m) lastScore = parseInt(m[1], 10) * (turnSide === 'w' ? 1 : -1);
+          } else if (line.indexOf('score mate ') !== -1) {
+            const m = line.match(/score mate (-?\d+)/);
+            if (m) {
+              const mateIn = parseInt(m[1], 10);
+              lastScore = (mateIn > 0 ? 10000 : -10000) * (turnSide === 'w' ? 1 : -1);
+            }
+          } else if (line.indexOf('bestmove') === 0) {
+            resolve(lastScore);
+          }
+        };
+        worker.postMessage('position fen ' + fen);
+        worker.postMessage('go depth 10');
+      });
+    }
+
+    function classifyMove(moveIndex, side, cpLoss, prevScore, newScore, moveObj) {
+      if (moveIndex < 6 && cpLoss <= 35) return { label: 'Book', cls: 'b-book' };
+      const swingForMover = side === 'w' ? (newScore - prevScore) : (prevScore - newScore);
+      const isSacrifice = moveObj.captured === null && (moveObj.piece.charAt(1) === 'Q' || moveObj.piece.charAt(1) === 'R' || moveObj.piece.charAt(1) === 'B' || moveObj.piece.charAt(1) === 'N');
+      if (cpLoss <= 10 && swingForMover >= 150 && isSacrifice) return { label: 'Brilliant !!', cls: 'b-brilliant' };
+      if (cpLoss <= 15 && swingForMover >= 100) return { label: 'Great !', cls: 'b-great' };
+      if (cpLoss <= 60) return { label: 'Good', cls: 'b-good' };
+      if (cpLoss <= 160) return { label: 'Mistake ?', cls: 'b-mistake' };
+      return { label: 'Blunder ??', cls: 'b-blunder' };
+    }
+
+    async function runGameReview() {
+      reviewModal.style.display = 'flex';
+      reviewList.innerHTML = '';
+      if (game.history.length === 0) {
+        reviewStatus.textContent = 'No moves to review.';
+        return;
+      }
+
+      const worker = initStockfish();
+      const replay = new ChessEngine();
+      const fens = [replay.toFEN()];
+      for (let i = 0; i < game.history.length; i++) {
+        replay.makeMove(game.history[i].from, game.history[i].to);
+        fens.push(replay.toFEN());
+      }
+
+      const evals = new Array();
+      for (let i = 0; i < fens.length; i++) {
+        reviewStatus.textContent = 'Stockfish analyzing move ' + i + ' of ' + game.history.length + '...';
+        const sc = await evalPosition(worker, fens[i]);
+        evals.push(sc);
+      }
+
+      reviewStatus.textContent = 'Analysis complete (' + game.history.length + ' moves)';
+      for (let i = 0; i < game.history.length; i++) {
+        const mv = game.history[i];
+        const side = mv.piece.charAt(0);
+        const before = evals[i];
+        const after = evals[i + 1];
+        const cpLoss = side === 'w' ? Math.max(0, before - after) : Math.max(0, after - before);
+        const tag = classifyMove(i, side, cpLoss, before, after, mv);
+
+        const row = document.createElement('div');
+        row.className = 'review-row';
+        const moveNum = Math.floor(i / 2) + 1;
+        const prefix = side === 'w' ? (moveNum + '. ') : (moveNum + '... ');
+        row.innerHTML = '<span>' + prefix + '<strong>' + mv.san + '</strong></span><span class="badge ' + tag.cls + '">' + tag.label + '</span>';
+        reviewList.appendChild(row);
+      }
+    }
+
+    document.getElementById('reviewBtn').onclick = runGameReview;
+    document.getElementById('btnCloseReview').onclick = function() {
+      reviewModal.style.display = 'none';
+    };
+
+    </script>
 </body>
 </html>
