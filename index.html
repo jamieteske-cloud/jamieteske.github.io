@@ -835,17 +835,20 @@
       });
     }
 
-    function classifyMove(moveIndex, side, cpLoss, prevScore, newScore, moveObj) {
-      if (moveObj.san && moveObj.san.indexOf('#') !== -1) return { label: 'Brilliant !!', cls: 'b-brilliant' };
-      if (moveIndex < 8 && cpLoss <= 90) return { label: 'Book', cls: 'b-book' };
-            const swingForMover = newScore - prevScore;
-      const isSacrifice = moveObj.captured === null && (moveObj.piece.charAt(1) === 'Q' || moveObj.piece.charAt(1) === 'R' || moveObj.piece.charAt(1) === 'B' || moveObj.piece.charAt(1) === 'N');
-      if (cpLoss <= 25 && swingForMover >= 200 && isSacrifice) return { label: 'Brilliant !!', cls: 'b-brilliant' };
-      if (cpLoss <= 35 && swingForMover >= 120) return { label: 'Great !', cls: 'b-great' };
-      if (cpLoss <= 140) return { label: 'Good', cls: 'b-good' };
-      if (cpLoss <= 280) return { label: 'Mistake ?', cls: 'b-mistake' };
+        function classifyMove(moveIndex, side, cpLoss, prevScore, newScore, moveObj) {
+      if (moveIndex < 6 && cpLoss <= 110) return { label: 'Book', cls: 'b-book' };
+      const swingForMover = newScore - prevScore;
+      const isMajorOrMinor = moveObj.piece.charAt(1) === 'Q' || moveObj.piece.charAt(1) === 'R' || moveObj.piece.charAt(1) === 'B' || moveObj.piece.charAt(1) === 'N';
+      const isSacrifice = moveObj.captured === null && isMajorOrMinor && moveObj.san.indexOf('#') === -1;
+      if (cpLoss <= 20 && swingForMover >= 220 && isSacrifice) return { label: 'Brilliant !!', cls: 'b-brilliant' };
+      if ((moveObj.san && moveObj.san.indexOf('#') !== -1) || (cpLoss <= 30 && swingForMover >= 150)) {
+        return { label: 'Great !', cls: 'b-great' };
+      }
+      if (cpLoss <= 190) return { label: 'Good', cls: 'b-good' };
+      if (cpLoss <= 380) return { label: 'Mistake ?', cls: 'b-mistake' };
       return { label: 'Blunder ??', cls: 'b-blunder' };
     }
+
 
     async function runGameReview() {
       reviewModal.style.display = 'flex';
