@@ -1,7 +1,372 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess | jamieteske.github.io</title>
+
+  <!-- Chessboard.js CSS -->
+  <link rel="stylesheet" href="https://unpkg.com" />
+
+  <style>
+    :root {
+      --bg-color: #161512;
+      --panel-bg: #262421;
+      --text-main: #bababa;
+      --text-bright: #ffffff;
+      --accent: #3692e7;
+      --accent-hover: #2478c7;
+      --border: #383531;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      color: var(--text-bright);
+      font-size: 1.8rem;
+      letter-spacing: 0.5px;
+    }
+
+    header p {
+      font-size: 0.9rem;
+      margin-top: 4px;
+    }
+
+    .game-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      justify-content: center;
+      max-width: 960px;
+      width: 100%;
+    }
+
+    .board-wrapper {
+      width: 100%;
+      max-width: 480px;
+    }
+
+    #board {
+      width: 100%;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      background-color: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 20px;
+      width: 100%;
+      max-width: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .status-box {
+      background-color: var(--bg-color);
+      padding: 12px;
+      border-radius: 4px;
+      border-left: 4px solid var(--accent);
+    }
+
+    .status-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    #status {
+      color: var(--text-bright);
+      font-weight: 600;
+      font-size: 1.05rem;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    button, select {
+      background-color: #363431;
+      color: var(--text-bright);
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 4px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    button:hover, select:hover {
+      background-color: #45423e;
+    }
+
+    button.primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      grid-column: span 2;
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .mode-select {
+      grid-column: span 2;
+    }
+
+    .history-box {
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .history-box h3 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    #pgn {
+      background-color: var(--bg-color);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px;
+      height: 180px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: var(--text-bright);
+    }
+
+    footer {
+      margin-top: auto;
+      padding-top: 32px;
+      font-size: 0.8rem;
+      opacity: 0.7;
+    }
+  </style>
+</head>
 <body>
-  <h1>Hej världen!</h1>
-  <p>Min första webbsida på GitHub.</p>
+
+  <header>
+    <h1>Jamie Teske Chess</h1>
+    <p>Hosted on jamieteske.github.io</p>
+  </header>
+
+  <main class="game-container">
+    <div class="board-wrapper">
+      <div id="board"></div>
+    </div>
+
+    <aside class="sidebar">
+      <div class="status-box">
+        <div class="status-label">Game Status</div>
+        <div id="status">White to move</div>
+      </div>
+
+      <div class="controls">
+        <select id="gameMode" class="mode-select" aria-label="Game Mode">
+          <option value="ai">Play vs Computer (Random/Greedy AI)</option>
+          <option value="pvp">Pass & Play (2 Players)</option>
+        </select>
+
+        <button id="newGameBtn" class="primary">New Game</button>
+        <button id="undoBtn">Undo Move</button>
+        <button id="flipBtn">Flip Board</button>
+      </div>
+
+      <div class="history-box">
+        <h3>Move History (PGN)</h3>
+        <div id="pgn"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    Built with chess.js &amp; chessboard.js
+  </footer>
+
+  <!-- jQuery (Required by chessboard.js) -->
+  <script src="https://jquery.com"></script>
+  <!-- Chess.js for legal move generation and game state -->
+  <script src="https://cloudflare.com"></script>
+  <!-- Chessboard.js for UI -->
+  <script src="https://unpkg.com"></script>
+
+  <script>
+    let board = null;
+    const game = new Chess();
+    const $status = $('#status');
+    const $pgn = $('#pgn');
+    const $gameMode = $('#gameMode');
+
+    // Piece values for basic AI evaluation
+    const pieceValues = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+    function onDragStart(source, piece) {
+      // Do not pick up pieces if the game is over
+      if (game.game_over()) return false;
+
+      // In AI mode, only allow White pieces to be dragged
+      if ($gameMode.val() === 'ai' && piece.search(/^b/) !== -1) {
+        return false;
+      }
+
+      // Only pick up pieces for the side to move
+      if ((game.turn() === 'w' && piece.search(/^b/) !== -1) ||
+          (game.turn() === 'b' && piece.search(/^w/) !== -1)) {
+        return false;
+      }
+    }
+
+    function makeAIMove() {
+      const possibleMoves = game.moves({ verbose: true });
+      if (possibleMoves.length === 0) return;
+
+      // Simple 1-ply lookahead: prioritize captures by piece value
+      let bestMoves = [];
+      let bestScore = -999;
+
+      for (let i = 0; i < possibleMoves.length; i++) {
+        const move = possibleMoves[i];
+        let score = 0;
+
+        if (move.captured) {
+          score += pieceValues[move.captured] * 10 - pieceValues[move.piece];
+        }
+        if (move.flags.includes('p')) {
+          score += 8; // Pawn promotion
+        }
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestMoves = [move];
+        } else if (score === bestScore) {
+          bestMoves.push(move);
+        }
+      }
+
+      const chosenMove = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+      game.move(chosenMove);
+      board.position(game.fen());
+      updateStatus();
+    }
+
+    function onDrop(source, target) {
+      // See if the move is legal
+      const move = game.move({
+        from: source,
+        to: target,
+        promotion: 'q' // Always promote to a queen for simplicity
+      });
+
+      // Illegal move
+      if (move === null) return 'snapback';
+
+      updateStatus();
+
+      // Trigger AI response if playing vs Computer
+      if ($gameMode.val() === 'ai' && !game.game_over()) {
+        window.setTimeout(makeAIMove, 250);
+      }
+    }
+
+    // Update board position after piece snap (for castling, en passant, promotion)
+    function onSnapEnd() {
+      board.position(game.fen());
+    }
+
+    function updateStatus() {
+      let status = '';
+      const moveColor = game.turn() === 'b' ? 'Black' : 'White';
+
+      if (game.in_checkmate()) {
+        status = `Game over, ${moveColor} is in checkmate.`;
+      } else if (game.in_draw()) {
+        status = 'Game over, drawn position.';
+      } else {
+        status = `${moveColor} to move`;
+        if (game.in_check()) {
+          status += ` (${moveColor} is in check)`;
+        }
+      }
+
+      $status.text(status);
+      $pgn.text(game.pgn());
+      $pgn.scrollTop($pgn[0].scrollHeight);
+    }
+
+    const config = {
+      draggable: true,
+      position: 'start',
+      // Use Wikimedia Commons SVG chess pieces so no local image folder is required
+      pieceTheme: 'https://chessboardjs.com{piece}.png',
+      onDragStart: onDragStart,
+      onDrop: onDrop,
+      onSnapEnd: onSnapEnd
+    };
+
+    board = Chessboard('board', config);
+    updateStatus();
+
+    // Responsive resize
+    $(window).resize(() => board.resize());
+
+    // Button Controls
+    $('#newGameBtn').on('click', () => {
+      game.reset();
+      board.start();
+      updateStatus();
+    });
+
+    $('#undoBtn').on('click', () => {
+      game.undo();
+      if ($gameMode.val() === 'ai') {
+        game.undo(); // Undo both AI and player move
+      }
+      board.position(game.fen());
+      updateStatus();
+    });
+
+    $('#flipBtn').on('click', () => {
+      board.flip();
+    });
+
+    $gameMode.on('change', () => {
+      game.reset();
+      board.start();
+      updateStatus();
+    });
+  </script>
 </body>
 </html>
+
