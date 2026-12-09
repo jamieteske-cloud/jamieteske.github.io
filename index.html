@@ -115,7 +115,7 @@
       </div>
 
       <div class="player">
-        <div class="p-left"><div class="avatar">&#9814;</div><span id="botName">Jamie Teske (White)</span></div>
+        <div class="p-left"><div class="avatar">&#9814;</div><span id="botName">You (White)</span></div>
         <div class="clock active" id="botClock">10:00</div>
       </div>
     </div>
@@ -544,8 +544,8 @@
         document.getElementById('topName').textContent = flipped ? 'You (White)' : 'Friend (Black)';
         document.getElementById('botName').textContent = flipped ? 'Friend (Black)' : 'You (White)';
       } else {
-        document.getElementById('topName').textContent = flipped ? 'Jamie Teske (White)' : (modeEl.value === 'ai' ? 'Bot (Black)' : 'Player 2 (Black)');
-        document.getElementById('botName').textContent = flipped ? (modeEl.value === 'ai' ? 'Bot (Black)' : 'Player 2 (Black)') : 'Jamie Teske (White)';
+        document.getElementById('topName').textContent = flipped ? 'You (White)' : (modeEl.value === 'ai' ? 'Bot (Black)' : 'Player 2 (Black)');
+        document.getElementById('botName').textContent = flipped ? (modeEl.value === 'ai' ? 'Bot (Black)' : 'Player 2 (Black)') : 'You (White)';
       }
       updateClocks();
     }
