@@ -42,14 +42,55 @@
     select, button.sec { background: #3c3a37; color: #fff; border: none; padding: 10px; border-radius: 5px; font-weight: 600; cursor: pointer; }
     button.play { background: #81b64c; color: #fff; border: none; border-bottom: 4px solid #45753c; padding: 13px; border-radius: 6px; font-size: 16px; font-weight: 800; cursor: pointer; }
     button.play:hover { background: #9bc963; }
-    @media (max-width: 768px) { .nav { display: none; } .panel { height: auto; max-width: 500px; } .moves { max-height: 140px; } }
+
+    /* Multiplayer Modal */
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 50; align-items: center; justify-content: center; padding: 16px; }
+    .modal-card { background: #262522; border: 1px solid #3d3b38; border-radius: 8px; padding: 24px; width: 100%; max-width: 340px; text-align: center; display: flex; flex-direction: column; gap: 14px; }
+    .modal-title { font-size: 18px; font-weight: 800; }
+    .code-box { background: #161512; border: 1px dashed #81b64c; color: #81b64c; font-family: monospace; font-size: 32px; font-weight: 800; letter-spacing: 6px; padding: 14px; border-radius: 6px; user-select: all; }
+    .code-input { background: #161512; border: 1px solid #4b4844; color: #fff; font-family: monospace; font-size: 26px; font-weight: 700; letter-spacing: 6px; text-align: center; padding: 12px; border-radius: 6px; width: 100%; outline: none; }
+    .code-input:focus { border-color: #81b64c; }
+    .modal-msg { font-size: 13px; color: #bababa; min-height: 18px; }
+
+    @media (max-width: 768px) {
+      body { flex-direction: column; }
+      .nav { width: 100%; flex-direction: row; justify-content: center; padding: 8px; border-right: none; border-bottom: 1px solid #3d3b38; }
+      .panel { height: auto; max-width: 500px; }
+      .moves { max-height: 140px; }
+    }
   </style>
 </head>
 <body>
   <div class="nav">
     <div class="nav-logo">&#9822;</div>
-    <div class="nav-btn active">&#9812;<br>Play</div>
+    <div class="nav-btn active" id="navLocal">&#9812;<br>Play</div>
+    <div class="nav-btn" id="navOnline">&#127760;<br>Online</div>
     <div class="nav-btn" id="navFlip">&#8645;<br>Flip</div>
+  </div>
+
+  <!-- Host / Join Online Modal -->
+  <div class="modal-bg" id="onlineModal">
+    <div class="modal-card">
+      <div class="modal-title">Online Multiplayer</div>
+      <div class="row">
+        <button class="play" id="btnHost" style="padding:10px;font-size:14px;">Host Game</button>
+        <button class="sec" id="btnShowJoin" style="padding:10px;font-size:14px;">Join Game</button>
+      </div>
+
+      <div id="hostPane" style="display:none;flex-direction:column;gap:8px;">
+        <div style="font-size:13px;color:#bababa;">Share this 6-digit password with your friend:</div>
+        <div class="code-box" id="hostCodeDisplay">------</div>
+      </div>
+
+      <div id="joinPane" style="display:none;flex-direction:column;gap:8px;">
+        <div style="font-size:13px;color:#bababa;">Enter your friend's 6-digit password:</div>
+        <input type="text" id="joinCodeInput" class="code-input" maxlength="6" inputmode="numeric" placeholder="000000" />
+        <button class="play" id="btnConnect" style="padding:10px;font-size:14px;">Connect &amp; Start</button>
+      </div>
+
+      <div class="modal-msg" id="onlineMsg">Choose Host or Join to play a friend.</div>
+      <button class="sec" id="btnCloseModal">Close</button>
+    </div>
   </div>
 
   <div class="wrap">
@@ -78,6 +119,7 @@
           <select id="mode">
             <option value="ai">vs Computer</option>
             <option value="pvp">Pass &amp; Play</option>
+            <option value="online">Online Match</option>
           </select>
           <select id="time">
             <option value="600">10 min</option>
@@ -94,6 +136,7 @@
       </div>
     </div>
   </div>
+  <script src=<script src="https://unpkg.com"></script>
   <script>
     class ChessEngine {
       constructor() {
@@ -245,7 +288,7 @@
         }
         return false;
       }
-            applyRawMove(b, m) {
+      applyRawMove(b, m) {
         const nb = this.cloneBoard(b);
         nb[m.toR][m.toC] = m.promo ? (m.piece.charAt(0) + 'Q') : m.piece;
         nb[m.fromR][m.fromC] = null;
@@ -369,6 +412,12 @@
     let flipped = false;
     let wSec = 600, bSec = 600, timer = null, timeOut = false;
 
+    // --- Multiplayer State ---
+    let peer = null;
+    let conn = null;
+    let myColor = 'w';
+    const PREFIX = 'jamieteske-chess-';
+
     function fmt(s) {
       if (Number(timeEl.value) === 0) return '&infin;';
       return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -441,8 +490,13 @@
         });
       });
 
-      document.getElementById('topName').textContent = flipped ? 'Jamie Teske (White)' : (modeEl.value === 'ai' ? 'Bot (Black)' : 'Player 2 (Black)');
-      document.getElementById('botName').textContent = flipped ? (modeEl.value === 'ai' ? 'Bot (Black)' : 'Player 2 (Black)') : 'Jamie Teske (White)';
+      if (modeEl.value === 'online') {
+        document.getElementById('topName').textContent = flipped ? 'You (White)' : 'Friend (Black)';
+        document.getElementById('botName').textContent = flipped ? 'Friend (Black)' : 'You (White)';
+      } else {
+        document.getElementById('topName').textContent = flipped ? 'Jamie Teske (White)' : (modeEl.value === 'ai' ? 'Bot (Black)' : 'Player 2 (Black)');
+        document.getElementById('botName').textContent = flipped ? (modeEl.value === 'ai' ? 'Bot (Black)' : 'Player 2 (Black)') : 'Jamie Teske (White)';
+      }
       updateClocks();
     }
 
@@ -453,6 +507,9 @@
 
       if (legalCount === 0) {
         statusEl.textContent = inChk ? ('Checkmate! ' + (side === 'White' ? 'Black' : 'White') + ' wins.') : 'Draw — Stalemate!';
+      } else if (modeEl.value === 'online') {
+        const isMyTurn = game.turn === myColor;
+        statusEl.textContent = (isMyTurn ? 'Your turn (' : "Friend's turn (") + side + ')' + (inChk ? ' — Check!' : '');
       } else {
         statusEl.textContent = side + ' to move' + (inChk ? ' (Check!)' : '');
       }
@@ -482,15 +539,18 @@
       draw();
       updateStatus();
     }
-
     function clickSq(sq) {
       if (timeOut || game.legalMoves(null).length === 0) return;
       if (modeEl.value === 'ai' && game.turn === 'b') return;
+      if (modeEl.value === 'online' && (!conn || !conn.open || game.turn !== myColor)) return;
 
       if (sel) {
         const mv = game.makeMove(sel, sq);
         if (mv) {
           if (game.history.length === 1) startTimer();
+          if (modeEl.value === 'online' && conn && conn.open) {
+            conn.send({ type: 'move', from: sel, to: sq });
+          }
           sel = null;
           hints = new Array();
           draw();
@@ -511,22 +571,107 @@
       draw();
     }
 
-    function reset() {
+    function reset(notifyPeer) {
       clearInterval(timer);
       game.reset();
       sel = null;
       hints = new Array();
       timeOut = false;
       wSec = bSec = Number(timeEl.value);
+      if (modeEl.value === 'online') {
+        flipped = (myColor === 'b');
+        if (notifyPeer && conn && conn.open) conn.send({ type: 'reset', time: timeEl.value });
+      }
       draw();
       updateStatus();
     }
 
-    document.getElementById('newBtn').onclick = reset;
-    modeEl.onchange = reset;
-    timeEl.onchange = reset;
+    // --- PeerJS Host & Join Handlers ---
+    const modal = document.getElementById('onlineModal');
+    const hostPane = document.getElementById('hostPane');
+    const joinPane = document.getElementById('joinPane');
+    const onlineMsg = document.getElementById('onlineMsg');
+
+    function setupConnection(connection, role) {
+      conn = connection;
+      myColor = role;
+      conn.on('open', function() {
+        modeEl.value = 'online';
+        modal.style.display = 'none';
+        reset(false);
+      });
+      conn.on('data', function(data) {
+        if (data.type === 'move') {
+          game.makeMove(data.from, data.to);
+          if (game.history.length === 1) startTimer();
+          draw();
+          updateStatus();
+        } else if (data.type === 'reset') {
+          timeEl.value = data.time;
+          reset(false);
+        }
+      });
+      conn.on('close', function() {
+        statusEl.textContent = 'Friend disconnected.';
+      });
+    }
+
+    document.getElementById('navOnline').onclick = function() {
+      modal.style.display = 'flex';
+    };
+    document.getElementById('btnCloseModal').onclick = function() {
+      modal.style.display = 'none';
+    };
+
+    document.getElementById('btnHost').onclick = function() {
+      joinPane.style.display = 'none';
+      hostPane.style.display = 'flex';
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      document.getElementById('hostCodeDisplay').textContent = code;
+      onlineMsg.textContent = 'Creating room...';
+
+      if (peer) peer.destroy();
+      peer = new Peer(PREFIX + code);
+      peer.on('open', function() {
+        onlineMsg.textContent = 'Waiting for friend to enter code...';
+      });
+      peer.on('connection', function(incoming) {
+        setupConnection(incoming, 'w');
+      });
+      peer.on('error', function(err) {
+        onlineMsg.textContent = 'Error: ' + err.type;
+      });
+    };
+
+    document.getElementById('btnShowJoin').onclick = function() {
+      hostPane.style.display = 'none';
+      joinPane.style.display = 'flex';
+      onlineMsg.textContent = 'Type the 6-digit password from the host.';
+    };
+
+    document.getElementById('btnConnect').onclick = function() {
+      const code = document.getElementById('joinCodeInput').value.trim();
+      if (code.length !== 6) {
+        onlineMsg.textContent = 'Please enter all 6 digits.';
+        return;
+      }
+      onlineMsg.textContent = 'Connecting to ' + code + '...';
+      if (peer) peer.destroy();
+      peer = new Peer();
+      peer.on('open', function() {
+        const outgoing = peer.connect(PREFIX + code);
+        setupConnection(outgoing, 'b');
+      });
+      peer.on('error', function(err) {
+        onlineMsg.textContent = 'Could not connect (' + err.type + '). Check the code.';
+      });
+    };
+
+    document.getElementById('newBtn').onclick = function() { reset(true); };
+    modeEl.onchange = function() { reset(false); };
+    timeEl.onchange = function() { reset(true); };
     document.getElementById('undoBtn').onclick = function() {
-      if (timeOut) return;
+      if (timeOut || modeEl.value === 'online') return;
       game.undo();
       if (modeEl.value === 'ai') game.undo();
       sel = null;
@@ -538,8 +683,7 @@
     document.getElementById('flipBtn').onclick = flipFn;
     document.getElementById('navFlip').onclick = flipFn;
 
-    reset();
+    reset(false);
   </script>
 </body>
 </html>
-
