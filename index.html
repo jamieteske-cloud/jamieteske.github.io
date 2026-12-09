@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chess | jamieteske.github.io</title>
 
-  <!-- Chessboard.js CSS -->
-  <link rel="stylesheet" href="https://unpkg.com" />
-
   <style>
     :root {
       --bg-color: #161512;
@@ -17,6 +14,10 @@
       --accent: #3692e7;
       --accent-hover: #2478c7;
       --border: #383531;
+      --light-sq: #f0d9b5;
+      --dark-sq: #b58863;
+      --selected-sq: rgba(20, 85, 30, 0.5);
+      --last-move-sq: rgba(155, 199, 0, 0.41);
     }
 
     * {
@@ -64,14 +65,83 @@
     .board-wrapper {
       width: 100%;
       max-width: 480px;
+      aspect-ratio: 1 / 1;
     }
 
     #board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
       width: 100%;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      height: 100%;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
       border-radius: 4px;
       overflow: hidden;
+      user-select: none;
     }
+
+    .square {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .square.light { background-color: var(--light-sq); }
+    .square.dark { background-color: var(--dark-sq); }
+
+    .square.selected::after,
+    .square.last-move::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .square.last-move::after { background-color: var(--last-move-sq); }
+    .square.selected::after { background-color: var(--selected-sq); }
+
+    .square.legal-hint::before {
+      content: "";
+      width: 28%;
+      height: 28%;
+      border-radius: 50%;
+      background-color: rgba(20, 85, 30, 0.45);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .square.legal-capture::before {
+      content: "";
+      position: absolute;
+      inset: 6%;
+      border-radius: 50%;
+      border: 4px solid rgba(20, 85, 30, 0.45);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .piece {
+      width: 85%;
+      height: 85%;
+      z-index: 1;
+      pointer-events: none;
+      transition: transform 0.1s ease;
+    }
+
+    .coord-rank, .coord-file {
+      position: absolute;
+      font-size: 0.65rem;
+      font-weight: 700;
+      pointer-events: none;
+      opacity: 0.8;
+    }
+
+    .coord-rank { top: 2px; left: 4px; }
+    .coord-file { bottom: 2px; right: 4px; }
+    .light .coord-rank, .light .coord-file { color: var(--dark-sq); }
+    .dark .coord-rank, .dark .coord-file { color: var(--light-sq); }
 
     .sidebar {
       background-color: var(--panel-bg);
@@ -195,7 +265,7 @@
 
       <div class="controls">
         <select id="gameMode" class="mode-select" aria-label="Game Mode">
-          <option value="ai">Play vs Computer (Random/Greedy AI)</option>
+          <option value="ai">Play vs Computer (Greedy AI)</option>
           <option value="pvp">Pass & Play (2 Players)</option>
         </select>
 
@@ -212,161 +282,189 @@
   </main>
 
   <footer>
-    Built with chess.js &amp; chessboard.js
+    Click a piece to see legal moves • Built with chess.js
   </footer>
 
-  <!-- jQuery (Required by chessboard.js) -->
-  <script src="https://jquery.com"></script>
-  <!-- Chess.js for legal move generation and game state -->
   <script src="https://cloudflare.com"></script>
-  <!-- Chessboard.js for UI -->
-  <script src="https://unpkg.com"></script>
 
   <script>
-    let board = null;
     const game = new Chess();
-    const $status = $('#status');
-    const $pgn = $('#pgn');
-    const $gameMode = $('#gameMode');
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    const pgnEl = document.getElementById('pgn');
+    const gameModeEl = document.getElementById('gameMode');
 
-    // Piece values for basic AI evaluation
-    const pieceValues = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+    let selectedSquare = null;
+    let legalMovesForSelected = [];
+    let isFlipped = false;
 
-    function onDragStart(source, piece) {
-      // Do not pick up pieces if the game is over
-      if (game.game_over()) return false;
-
-      // In AI mode, only allow White pieces to be dragged
-      if ($gameMode.val() === 'ai' && piece.search(/^b/) !== -1) {
-        return false;
-      }
-
-      // Only pick up pieces for the side to move
-      if ((game.turn() === 'w' && piece.search(/^b/) !== -1) ||
-          (game.turn() === 'b' && piece.search(/^w/) !== -1)) {
-        return false;
-      }
-    }
-
-    function makeAIMove() {
-      const possibleMoves = game.moves({ verbose: true });
-      if (possibleMoves.length === 0) return;
-
-      // Simple 1-ply lookahead: prioritize captures by piece value
-      let bestMoves = [];
-      let bestScore = -999;
-
-      for (let i = 0; i < possibleMoves.length; i++) {
-        const move = possibleMoves[i];
-        let score = 0;
-
-        if (move.captured) {
-          score += pieceValues[move.captured] * 10 - pieceValues[move.piece];
-        }
-        if (move.flags.includes('p')) {
-          score += 8; // Pawn promotion
-        }
-
-        if (score > bestScore) {
-          bestScore = score;
-          bestMoves = [move];
-        } else if (score === bestScore) {
-          bestMoves.push(move);
-        }
-      }
-
-      const chosenMove = bestMoves[Math.floor(Math.random() * bestMoves.length)];
-      game.move(chosenMove);
-      board.position(game.fen());
-      updateStatus();
-    }
-
-    function onDrop(source, target) {
-      // See if the move is legal
-      const move = game.move({
-        from: source,
-        to: target,
-        promotion: 'q' // Always promote to a queen for simplicity
-      });
-
-      // Illegal move
-      if (move === null) return 'snapback';
-
-      updateStatus();
-
-      // Trigger AI response if playing vs Computer
-      if ($gameMode.val() === 'ai' && !game.game_over()) {
-        window.setTimeout(makeAIMove, 250);
-      }
-    }
-
-    // Update board position after piece snap (for castling, en passant, promotion)
-    function onSnapEnd() {
-      board.position(game.fen());
-    }
-
-    function updateStatus() {
-      let status = '';
-      const moveColor = game.turn() === 'b' ? 'Black' : 'White';
-
-      if (game.in_checkmate()) {
-        status = `Game over, ${moveColor} is in checkmate.`;
-      } else if (game.in_draw()) {
-        status = 'Game over, drawn position.';
-      } else {
-        status = `${moveColor} to move`;
-        if (game.in_check()) {
-          status += ` (${moveColor} is in check)`;
-        }
-      }
-
-      $status.text(status);
-      $pgn.text(game.pgn());
-      $pgn.scrollTop($pgn[0].scrollHeight);
-    }
-
-    const config = {
-      draggable: true,
-      position: 'start',
-      // Use Wikimedia Commons SVG chess pieces so no local image folder is required
-      pieceTheme: 'https://chessboardjs.com{piece}.png',
-      onDragStart: onDragStart,
-      onDrop: onDrop,
-      onSnapEnd: onSnapEnd
-    };
-
-    board = Chessboard('board', config);
-    updateStatus();
-
-    // Responsive resize
-    $(window).resize(() => board.resize());
-
-    // Button Controls
-    $('#newGameBtn').on('click', () => {
-      game.reset();
-      board.start();
-      updateStatus();
-    });
-
-    $('#undoBtn').on('click', () => {
-      game.undo();
-      if ($gameMode.val() === 'ai') {
-        game.undo(); // Undo both AI and player move
-      }
-      board.position(game.fen());
-      updateStatus();
-    });
-
-    $('#flipBtn').on('click', () => {
-      board.flip();
-    });
-
-    $gameMode.on('change', () => {
-      game.reset();
-      board.start();
-      updateStatus();
-    });
-  </script>
-</body>
-</html>
+    const PIECE_SVGS = {
+      wP: '<svg viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></svg>',
+      wR: '<svg viewBox="0 0 45 45"><g fill="#fff" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5" stroke-linecap="butt"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23" fill="none" stroke-linejoin="miter"/></g></svg>',
+      wN: '<svg viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18" fill="#fff"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10" fill="#fff"/><path d="M 9.5 25.5 A 0.5 0.5 0 1 1 8.5,25.5 A 0.5 0.5 0 1 1 9.5 25.5 z" fill="#000"/><path d="M 15 15.5 A 0.5 1.5 0 1 1 14,15.5 A 0.5 1.5 0 1 1 15 15.5 z" transform="matrix(0.866,0.5,-0.5,0.866,9.693,-5.173)" fill="#000"/></g></svg>',
+      wB: '<svg viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#fff" stroke-linecap="butt"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><path d="M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z"/></g><path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" stroke-linejoin="miter"/></g></svg>',
+      wQ: '<svg viewBox="0 0 45 45"><g fill="#fff" fill-rule="evenodd" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM24.5 7.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM41 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM16 8.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM33 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0z"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z" stroke-linecap="butt"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z" stroke-linecap="butt"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none"/></g></svg>',
+wK: '',
+bP: '',
+bR: '',
+bN: '',
+bB: '',
+bQ: '',
+bK: ''
+};
+const pieceValues = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+function renderBoard() {
+boardEl.innerHTML = '';
+const displayRanks = isFlipped ? [...ranks].reverse() : ranks;
+const displayFiles = isFlipped ? [...files].reverse() : files;
+const history = game.history({ verbose: true });
+const lastMove = history.length > 0 ? history[history.length - 1] : null;
+displayRanks.forEach((rank, rIdx) => {
+displayFiles.forEach((file, fIdx) => {
+const sqName = file + rank;
+const fileIndex = files.indexOf(file);
+const rankIndex = ranks.indexOf(rank);
+const isLight = (fileIndex + rankIndex) % 2 === 0;
+const sqEl = document.createElement('div');
+sqEl.className = square ${isLight ? 'light' : 'dark'};
+sqEl.dataset.square = sqName;
+if (selectedSquare === sqName) {
+sqEl.classList.add('selected');
+}
+if (lastMove && (lastMove.from === sqName || lastMove.to === sqName)) {
+sqEl.classList.add('last-move');
+}
+const moveTarget = legalMovesForSelected.find(m => m.to === sqName);
+if (moveTarget) {
+sqEl.classList.add(moveTarget.captured ? 'legal-capture' : 'legal-hint');
+}
+if (fIdx === 0) {
+const rLabel = document.createElement('span');
+rLabel.className = 'coord-rank';
+rLabel.textContent = rank;
+sqEl.appendChild(rLabel);
+}
+if (rIdx === 7) {
+const fLabel = document.createElement('span');
+fLabel.className = 'coord-file';
+fLabel.textContent = file;
+sqEl.appendChild(fLabel);
+}
+const piece = game.get(sqName);
+if (piece) {
+const pieceKey = piece.color + piece.type.toUpperCase();
+const pieceWrapper = document.createElement('div');
+pieceWrapper.className = 'piece';
+pieceWrapper.innerHTML = PIECE_SVGS[pieceKey];
+sqEl.appendChild(pieceWrapper);
+}
+sqEl.addEventListener('click', () => handleSquareClick(sqName));
+boardEl.appendChild(sqEl);
+});
+});
+}
+function handleSquareClick(sqName) {
+if (game.game_over()) return;
+if (gameModeEl.value === 'ai' && game.turn() === 'b') return;
+if (selectedSquare) {
+const moveAttempt = game.move({
+from: selectedSquare,
+to: sqName,
+promotion: 'q'
+});
+if (moveAttempt) {
+selectedSquare = null;
+legalMovesForSelected = [];
+renderBoard();
+updateStatus();
+if (gameModeEl.value === 'ai' && !game.game_over()) {
+setTimeout(makeAIMove, 250);
+}
+return;
+}
+}
+const piece = game.get(sqName);
+if (piece && piece.color === game.turn()) {
+selectedSquare = sqName;
+legalMovesForSelected = game.moves({ square: sqName, verbose: true });
+} else {
+selectedSquare = null;
+legalMovesForSelected = [];
+}
+renderBoard();
+}
+function makeAIMove() {
+const possibleMoves = game.moves({ verbose: true });
+if (possibleMoves.length === 0) return;
+let bestMoves = [];
+let bestScore = -999;
+for (const move of possibleMoves) {
+let score = 0;
+if (move.captured) {
+score += pieceValues[move.captured] * 10 - pieceValues[move.piece];
+}
+if (move.flags.includes('p')) {
+score += 8;
+}
+if (score > bestScore) {
+bestScore = score;
+bestMoves = [move];
+} else if (score === bestScore) {
+bestMoves.push(move);
+}
+}
+const chosenMove = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+game.move(chosenMove);
+renderBoard();
+updateStatus();
+}
+function updateStatus() {
+let status = '';
+const moveColor = game.turn() === 'b' ? 'Black' : 'White';
+if (game.in_checkmate()) {
+status = Game over, ${moveColor} is in checkmate.;
+} else if (game.in_draw()) {
+status = 'Game over, drawn position.';
+} else {
+status = ${moveColor} to move;
+if (game.in_check()) {
+status +=  (${moveColor} is in check);
+}
+}
+statusEl.textContent = status;
+pgnEl.textContent = game.pgn();
+pgnEl.scrollTop = pgnEl.scrollHeight;
+}
+document.getElementById('newGameBtn').addEventListener('click', () => {
+game.reset();
+selectedSquare = null;
+legalMovesForSelected = [];
+renderBoard();
+updateStatus();
+});
+document.getElementById('undoBtn').addEventListener('click', () => {
+game.undo();
+if (gameModeEl.value === 'ai') {
+game.undo();
+}
+selectedSquare = null;
+legalMovesForSelected = [];
+renderBoard();
+updateStatus();
+});
+document.getElementById('flipBtn').addEventListener('click', () => {
+isFlipped = !isFlipped;
+renderBoard();
+});
+gameModeEl.addEventListener('change', () => {
+game.reset();
+selectedSquare = null;
+legalMovesForSelected = [];
+renderBoard();
+updateStatus();
+});
+renderBoard();
+updateStatus();
 
