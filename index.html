@@ -760,13 +760,6 @@
 
     function initStockfish() {
       if (sfWorker) return sfWorker;
-      const sfUrl = 'https://cdnjs.' + 'cloudflare.com' + '/ajax/libs/stockfish.js/10.0.2/stockfish.js';
-      const blob = new Blob(["importScripts('" + sfUrl + "');"], { type: 'application/javascript' });
-      sfWorker = new Worker(URL.createObjectURL(blob));
-      return sfWorker;
-    }
-    function initStockfish() {
-      if (sfWorker) return sfWorker;
       try {
         const sfUrl = 'https://cdnjs.' + 'cloudflare.com' + '/ajax/libs/stockfish.js/10.0.2/stockfish.js';
         const blob = new Blob(["importScripts('" + sfUrl + "');"], { type: 'application/javascript' });
