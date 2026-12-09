@@ -136,7 +136,11 @@
       </div>
     </div>
   </div>
-  <script src=<script src="https://unpkg.com"></script>
+  <script>
+    const peerScript = document.createElement('script');
+    peerScript.src = 'https://' + 'https://unpkg.com' + 'peerjs@1.5.4/dist/peerjs.min.js';
+    document.head.appendChild(peerScript);
+  </script>
   <script>
     class ChessEngine {
       constructor() {
