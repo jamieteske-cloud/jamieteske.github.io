@@ -1,10 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <script>
-    window.onerror = function(msg, url, line) { alert("Error on line " + line + ": " + msg); };
-  </script>
-
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Play Chess | jamieteske-cloud.github.io</title>
@@ -823,7 +819,7 @@
             const m = line.match(/score mate (-?\d+)/);
             if (m) {
               const mateIn = parseInt(m[1], 10);
-              lastScore = (mateIn === 0 ? -10000 : (mateIn > 0 ? 10000 : -10000);
+              lastScore = (mateIn === 0 ? -10000 : (mateIn > 0 ? 10000 : -10000));
             }
           } else if (line.indexOf('bestmove') === 0) {
             if (!done) {
