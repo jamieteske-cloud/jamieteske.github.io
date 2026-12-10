@@ -709,45 +709,29 @@
       } catch (e) {}
     }
 
-    async function startRoomListener(code, role) {
+       let eventSource = null;
+
+    function startRoomListener(code, role) {
       clearInterval(pollTimer);
       if (streamController) streamController.abort();
+      if (eventSource) eventSource.close();
+
       roomTopic = PREFIX + code;
       myColor = role;
       seenIds = {};
 
-      // Fast 300ms backup poll + instant HTTP stream
-      pollTimer = setInterval(async function() {
-        if (!roomTopic) return;
-        try {
-          const res = await fetch('https://' + 'ntfy.sh/' + roomTopic + '/json?poll=1&since=30s&_=' + Date.now(), {
-            cache: 'no-store'
-          });
-          const text = await res.text();
-          const lines = text.trim().split('\n');
-          for (let i = 0; i < lines.length; i++) handleIncomingEnvelope(lines[i]);
-        } catch (e) {}
-      }, 350);
+      const sseUrl = 'https://' + 'ntfy.sh/' + roomTopic + '/sse?since=10s';
+      eventSource = new EventSource(sseUrl);
 
-      try {
-        streamController = new AbortController();
-        const streamRes = await fetch('https://' + 'ntfy.sh/' + roomTopic + '/json?since=30s', {
-          signal: streamController.signal,
-          cache: 'no-store'
-        });
-        const reader = streamRes.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-        while (true) {
-          const chunk = await reader.read();
-          if (chunk.done) break;
-          buffer += decoder.decode(chunk.value, { stream: true });
-          const parts = buffer.split('\n');
-          buffer = parts.pop();
-          for (let i = 0; i < parts.length; i++) handleIncomingEnvelope(parts[i]);
-        }
-      } catch (e) {}
+      eventSource.onmessage = function(e) {
+        handleIncomingEnvelope(e.data);
+      };
+
+      eventSource.onerror = function() {
+        // EventSource automatically reconnects on its own
+      };
     }
+
 
 
 
@@ -764,7 +748,9 @@
       const code = String(Math.floor(100000 + Math.random() * 900000));
       document.getElementById('hostCodeDisplay').textContent = code;
       onlineMsg.textContent = 'Room ready! Waiting for friend to enter ' + code + '...';
-      startRoomListener(code, 'w');
+      matchStarted = false;
+      startRoomListener(code, 'w'); 
+
     };
 
     document.getElementById('btnShowJoin').onclick = function() {
