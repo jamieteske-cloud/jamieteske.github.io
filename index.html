@@ -64,6 +64,11 @@
 
       <div class="status-banner" id="statusText">White to move</div>
 
+      <div class="bot-chat hidden" id="botChatBubble">
+        <span class="chat-icon">💬</span>
+        <span id="botChatText"></span>
+      </div>
+
       <!-- Move History / Game Review List -->
       <div class="move-list-container" id="moveList"></div>
 
@@ -79,15 +84,16 @@
       <!-- Game Controls -->
       <div class="controls-area">
         <div class="select-row">
-                 <select id="modeSelect">
+                           <select id="modeSelect">
             <option value="bot-bill">Bill (Easy - 600)</option>
             <option value="bot-jamie" selected>Jamie (Medium - 1100)</option>
             <option value="bot-levy">Levy (Hard - 2000)</option>
             <option value="bot-magnus">Magnus (Impossible - 3000+)</option>
+            <option value="bot-fischer">Bobby Fischer (∞)</option>
             <option value="local">Pass &amp; Play</option>
             <option value="online">Online Multiplayer</option>
           </select>
-
+          
           <select id="timeSelect">
             <option value="60">1 min</option>
             <option value="180">3 min</option>
