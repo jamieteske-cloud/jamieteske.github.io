@@ -609,14 +609,14 @@
     function clickSq(sq) {
       if (timeOut || game.legalMoves(null).length === 0) return;
       if (modeEl.value === 'ai' && game.turn === 'b') return;
-      if (modeEl.value === 'online' && (!conn || !conn.open || game.turn !== myColor)) return;
+            if (modeEl.value === 'online' && (!roomTopic || game.turn !== myColor)) return;
 
       if (sel) {
         const mv = game.makeMove(sel, sq);
         if (mv) {
           if (game.history.length === 1) startTimer();
-          if (modeEl.value === 'online' && conn && conn.open) {
-            conn.send({ type: 'move', from: sel, to: sq });
+                    if (modeEl.value === 'online' && roomTopic) {
+            sendOnlineData({ type: 'move', from: sel, to: sq });
           }
           sel = null;
           hints = new Array();
@@ -647,40 +647,72 @@
       wSec = bSec = Number(timeEl.value);
       if (modeEl.value === 'online') {
         flipped = (myColor === 'b');
-        if (notifyPeer && conn && conn.open) conn.send({ type: 'reset', time: timeEl.value });
+                if (notifyPeer && roomTopic) sendOnlineData({ type: 'reset', time: timeEl.value });
       }
       draw();
       updateStatus();
     }
 
-    // --- PeerJS Host & Join Handlers ---
+        // --- HTTPS Host & Join Handlers (School Wi-Fi Friendly) ---
+    let roomTopic = null;
+    let pollTimer = null;
+    let lastMsgId = '';
     const modal = document.getElementById('onlineModal');
     const hostPane = document.getElementById('hostPane');
     const joinPane = document.getElementById('joinPane');
     const onlineMsg = document.getElementById('onlineMsg');
 
-    function setupConnection(connection, role) {
-      conn = connection;
+    function sendOnlineData(payload) {
+      if (!roomTopic) return;
+      payload.sender = myColor;
+      fetch('https://ntfy.sh/' + roomTopic, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    }
+
+    function startRoomListener(code, role) {
+      clearInterval(pollTimer);
+      roomTopic = PREFIX + code;
       myColor = role;
-      conn.on('open', function() {
-        modeEl.value = 'online';
-        modal.style.display = 'none';
-        reset(false);
-      });
-      conn.on('data', function(data) {
-        if (data.type === 'move') {
-          game.makeMove(data.from, data.to);
-          if (game.history.length === 1) startTimer();
-          draw();
-          updateStatus();
-        } else if (data.type === 'reset') {
-          timeEl.value = data.time;
-          reset(false);
-        }
-      });
-      conn.on('close', function() {
-        statusEl.textContent = 'Friend disconnected.';
-      });
+      lastMsgId = '';
+
+      pollTimer = setInterval(async function() {
+        if (!roomTopic) return;
+        try {
+          const res = await fetch('https://ntfy.sh/' + roomTopic + '/json?poll=1&since=30s');
+          const text = await res.text();
+          const lines = text.trim().split('\n');
+          for (let i = 0; i < lines.length; i++) {
+            if (!lines[i]) continue;
+            const envelope = JSON.parse(lines[i]);
+            if (envelope.event !== 'message' || envelope.id === lastMsgId) continue;
+            lastMsgId = envelope.id;
+            const data = JSON.parse(envelope.message);
+            if (data.sender === myColor) continue;
+
+            if (data.type === 'join' && myColor === 'w') {
+              modeEl.value = 'online';
+              modal.style.display = 'none';
+              reset(false);
+              sendOnlineData({ type: 'start', time: timeEl.value });
+            } else if (data.type === 'start' && myColor === 'b') {
+              timeEl.value = data.time;
+              modeEl.value = 'online';
+              modal.style.display = 'none';
+              reset(false);
+            } else if (data.type === 'move') {
+              game.makeMove(data.from, data.to);
+              if (game.history.length === 1) startTimer();
+              draw();
+              updateStatus();
+            } else if (data.type === 'reset') {
+              timeEl.value = data.time;
+              reset(false);
+            }
+          }
+        } catch (e) {}
+      }, 1000);
     }
 
     document.getElementById('navOnline').onclick = function() {
@@ -690,35 +722,13 @@
       modal.style.display = 'none';
     };
 
-        
-
     document.getElementById('btnHost').onclick = function() {
-      if (typeof Peer === 'undefined') {
-        onlineMsg.textContent = 'Still loading network library — wait 2 seconds and tap Host again.';
-        return;
-      }
       joinPane.style.display = 'none';
       hostPane.style.display = 'flex';
       const code = String(Math.floor(100000 + Math.random() * 900000));
       document.getElementById('hostCodeDisplay').textContent = code;
-      onlineMsg.textContent = 'Creating room...';
-
-      if (peer) peer.destroy();
-         peer = new Peer(PREFIX + code);
-      peer.on('open', function() {
-        onlineMsg.textContent = 'Room ready! Keep this screen open while friend enters ' + code;
-      });
-      peer.on('connection', function(incoming) {
-        onlineMsg.textContent = 'Friend found! Starting match...';
-        setupConnection(incoming, 'w');
-      });
-      peer.on('disconnected', function() {
-        onlineMsg.textContent = 'Reconnecting room...';
-        peer.reconnect();
-      });
-      peer.on('error', function(err) {
-        onlineMsg.textContent = 'Host error: ' + err.type;
-      });
+      onlineMsg.textContent = 'Room ready! Waiting for friend to enter ' + code + '...';
+      startRoomListener(code, 'w');
     };
 
     document.getElementById('btnShowJoin').onclick = function() {
@@ -728,25 +738,14 @@
     };
 
     document.getElementById('btnConnect').onclick = function() {
-      if (typeof Peer === 'undefined') {
-        onlineMsg.textContent = 'Still loading network library — wait 2 seconds and tap Connect again.';
-        return;
-      }
       const code = document.getElementById('joinCodeInput').value.trim();
       if (code.length !== 6) {
         onlineMsg.textContent = 'Please enter all 6 digits.';
         return;
       }
-      onlineMsg.textContent = 'Connecting to ' + code + '...';
-      if (peer) peer.destroy();
-         peer = new Peer();
-      peer.on('open', function() {
-        const outgoing = peer.connect(PREFIX + code, { reliable: true });
-        setupConnection(outgoing, 'b');
-      });
-      peer.on('error', function(err) {
-        onlineMsg.textContent = 'Could not connect (' + err.type + '). Make sure host kept their screen open.';
-      });
+      onlineMsg.textContent = 'Joining room ' + code + '...';
+      startRoomListener(code, 'b');
+      sendOnlineData({ type: 'join' });
     };
 
 
