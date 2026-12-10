@@ -709,30 +709,37 @@
       } catch (e) {}
     }
 
-       let eventSource = null;
+           let pollTimer = null;
 
     function startRoomListener(code, role) {
       clearInterval(pollTimer);
-      if (streamController) streamController.abort();
-      if (eventSource) eventSource.close();
-
       roomTopic = PREFIX + code;
       myColor = role;
       seenIds = {};
 
-      const sseUrl = 'https://' + 'ntfy.sh/' + roomTopic + '/sse?since=10s';
-      eventSource = new EventSource(sseUrl);
+      async function checkMessages() {
+        if (!roomTopic) return;
+        try {
+          const res = await fetch('https://' + 'ntfy.sh/' + roomTopic + '/json?poll=1&since=30s&_=' + Date.now(), {
+            cache: 'no-store'
+          });
+          if (!res.ok) {
+            onlineMsg.textContent = 'Network status: ' + res.status + ' (retrying...)';
+            return;
+          }
+          const text = await res.text();
+          const lines = text.trim().split('\n');
+          for (let i = 0; i < lines.length; i++) {
+            handleIncomingEnvelope(lines[i]);
+          }
+        } catch (err) {
+          onlineMsg.textContent = 'Connection blocked on this Wi-Fi.';
+        }
+      }
 
-      eventSource.onmessage = function(e) {
-        handleIncomingEnvelope(e.data);
-      };
-
-      eventSource.onerror = function() {
-        // EventSource automatically reconnects on its own
-      };
+      checkMessages();
+      pollTimer = setInterval(checkMessages, 1200);
     }
-
-
 
 
     document.getElementById('navOnline').onclick = function() {
