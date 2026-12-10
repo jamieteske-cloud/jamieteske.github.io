@@ -155,7 +155,8 @@ function executeMove(from, to, promotion, isRemote = false) {
   }
 
   if (!gameOver && modeSelect.value.startsWith("bot-") && game.turn() === "b") {
-    statusEl.textContent = "Bot is thinking...";
+        const botLabel = modeSelect.options[modeSelect.selectedIndex].text.split(" (")[0];
+    statusEl.textContent = `${botLabel} is thinking...`;
     setTimeout(triggerBotMove, 220);
   }
   return move;
@@ -254,11 +255,22 @@ function resetGame(notifyPeer = true) {
 function updatePlayerLabels() {
   const mode = modeSelect.value;
   const userLabel = currentUser || "You";
-  const oppLabel = mode.startsWith("bot-") ? "Bot" : mode === "online" ? "Friend" : "Player 2";
+  const botNames = {
+    "bot-bill": "Bill",
+    "bot-jamie": "Jamie",
+    "bot-levy": "Levy",
+    "bot-magnus": "Magnus"
+  };
+  const oppLabel = mode.startsWith("bot-")
+    ? (botNames[mode] || "Bot")
+    : mode === "online"
+      ? "Friend"
+      : "Player 2";
   const isFlipped = board.orientation() === "black";
 
   document.getElementById("bottomName").textContent = `${isFlipped ? oppLabel : userLabel} (${isFlipped ? "Black" : "White"})`;
   document.getElementById("topName").textContent = `${isFlipped ? userLabel : oppLabel} (${isFlipped ? "White" : "Black"})`;
+
 }
 
 // --- 4. Move List & Post-Game Stockfish Review ---
