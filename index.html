@@ -690,17 +690,7 @@
       modal.style.display = 'none';
     };
 
-        const peerConfig = {
-      debug: 1,
-      config: {
-        iceServers: [
-                    { urls: 'stun:https://google.com' },
-          { urls: 'stun:https://google.com' },
-          { urls: 'stun:https://twilio.com' }
-
-        ]
-      }
-    };
+        
 
     document.getElementById('btnHost').onclick = function() {
       if (typeof Peer === 'undefined') {
@@ -714,7 +704,7 @@
       onlineMsg.textContent = 'Creating room...';
 
       if (peer) peer.destroy();
-      peer = new Peer(PREFIX + code, peerConfig);
+         peer = new Peer(PREFIX + code);
       peer.on('open', function() {
         onlineMsg.textContent = 'Room ready! Keep this screen open while friend enters ' + code;
       });
@@ -749,7 +739,7 @@
       }
       onlineMsg.textContent = 'Connecting to ' + code + '...';
       if (peer) peer.destroy();
-      peer = new Peer(peerConfig);
+         peer = new Peer();
       peer.on('open', function() {
         const outgoing = peer.connect(PREFIX + code, { reliable: true });
         setupConnection(outgoing, 'b');
