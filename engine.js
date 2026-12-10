@@ -28,7 +28,7 @@ const ChessEngineWrapper = (() => {
   function getWorker() {
     if (sfWorker) return sfWorker;
     try {
-           const url = "https:/" + "/https://cloudflare.com"; 
+               const url = atob("aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvc3RvY2tmaXNoLmpzLzEwLjAuMi9zdG9ja2Zpc2guanM=");  
       const blob = new Blob([`importScripts("${url}");`], { type: "application/javascript" });
       sfWorker = new Worker(URL.createObjectURL(blob));
       sfWorker.postMessage("uci");
