@@ -39,54 +39,153 @@ const ChessEngineWrapper = (() => {
     return sfWorker;
   }
 
-  // Material + center control fallback evaluation (centipawns from White's perspective)
-  function fallbackEval(fen) {
-    const values = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 0, p: -100, n: -320, b: -330, r: -500, q: -900, k: 0 };
-    const boardPart = fen.split(" ")[0];
-    const rows = boardPart.split("/");
+  // Piece-Square Tables (from White's perspective) for positional awareness
+  const PST = {
+    p: [
+       0,  0,  0,  0,  0,  0,  0,  0,
+      50, 50, 50, 50, 50, 50, 50, 50,
+      10, 10, 20, 30, 30, 20, 10, 10,
+       5,  5, 10, 25, 25, 10,  5,  5,
+       0,  0,  0, 20, 20,  0,  0,  0,
+       5, -5,-10,  0,  0,-10, -5,  5,
+       5, 10, 10,-20,-20, 10, 10,  5,
+       0,  0,  0,  0,  0,  0,  0,  0
+    ],
+    n: [
+     -50,-40,-30,-30,-30,-30,-40,-50,
+     -40,-20,  0,  0,  0,  0,-20,-40,
+     -30,  0, 10, 15, 15, 10,  0,-30,
+     -30,  5, 15, 20, 20, 15,  5,-30,
+     -30,  0, 15, 20, 20, 15,  0,-30,
+     -30,  5, 10, 15, 15, 10,  5,-30,
+     -40,-20,  0,  5,  5,  0,-20,-40,
+     -50,-40,-30,-30,-30,-30,-40,-50
+    ],
+    b: [
+     -20,-10,-10,-10,-10,-10,-10,-20,
+     -10,  0,  0,  0,  0,  0,  0,-10,
+     -10,  0,  5, 10, 10,  5,  0,-10,
+     -10,  5,  5, 10, 10,  5,  5,-10,
+     -10,  0, 10, 10, 10, 10,  0,-10,
+     -10, 10, 10, 10, 10, 10, 10,-10,
+     -10,  5,  0,  0,  0,  0,  5,-10,
+     -20,-10,-10,-10,-10,-10,-10,-20
+    ],
+    r: [
+       0,  0,  0,  0,  0,  0,  0,  0,
+       5, 10, 10, 10, 10, 10, 10,  5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+       0,  0,  0,  5,  5,  0,  0,  0
+    ],
+    q: [
+     -20,-10,-10, -5, -5,-10,-10,-20,
+     -10,  0,  0,  0,  0,  0,  0,-10,
+     -10,  0,  5,  5,  5,  5,  0,-10,
+      -5,  0,  5,  5,  5,  5,  0, -5,
+       0,  0,  5,  5,  5,  5,  0, -5,
+     -10,  5,  5,  5,  5,  5,  0,-10,
+     -10,  0,  5,  0,  0,  0,  0,-10,
+     -20,-10,-10, -5, -5,-10,-10,-20
+    ],
+    k: [
+     -30,-40,-40,-50,-50,-40,-40,-30,
+     -30,-40,-40,-50,-50,-40,-40,-30,
+     -30,-40,-40,-50,-50,-40,-40,-30,
+     -30,-40,-40,-50,-50,-40,-40,-30,
+     -20,-30,-30,-40,-40,-30,-30,-20,
+     -10,-20,-20,-20,-20,-20,-20,-10,
+      20, 20,  0,  0,  0,  0, 20, 20,
+      20, 30, 10,  0,  0, 10, 30, 20
+    ]
+  };
+
+  function evaluateBoardObj(chessObj) {
+    if (chessObj.in_checkmate()) return chessObj.turn() === "w" ? -99999 : 99999;
+    if (chessObj.in_draw() || chessObj.in_stalemate()) return 0;
+
+    const values = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+    const board = chessObj.board();
     let score = 0;
 
     for (let r = 0; r < 8; r++) {
-      let c = 0;
-      for (const ch of rows[r]) {
-        if (ch >= "1" && ch <= "8") {
-          c += parseInt(ch, 10);
-        } else {
-          score += values[ch] || 0;
-          if ((r === 3 || r === 4) && (c === 3 || c === 4)) {
-            score += ch >= "A" && ch <= "Z" ? 25 : -25;
-          }
-          c++;
-        }
+      for (let c = 0; c < 8; c++) {
+        const sq = board[r][c];
+        if (!sq) continue;
+        const idx = sq.color === "w" ? r * 8 + c : (7 - r) * 8 + c;
+        const val = values[sq.type] + (PST[sq.type] ? PST[sq.type][idx] : 0);
+        score += sq.color === "w" ? val : -val;
       }
     }
     return score;
   }
 
-    // Fallback smart move picker if Stockfish CDN is blocked by firewall
+  function fallbackEval(fen) {
+    return evaluateBoardObj(new Chess(fen));
+  }
+
+  // Alpha-Beta Minimax search (looks 3-4 plies ahead, orders captures first)
+  function minimax(chessObj, depth, alpha, beta, isMaximizing) {
+    if (depth === 0 || chessObj.game_over()) {
+      return evaluateBoardObj(chessObj);
+    }
+
+    const moves = chessObj.moves({ verbose: true });
+    moves.sort((a, b) => (b.captured ? 10 : 0) - (a.captured ? 10 : 0));
+
+    if (isMaximizing) {
+      let maxEval = -999999;
+      for (const m of moves) {
+        chessObj.move(m);
+        const ev = minimax(chessObj, depth - 1, alpha, beta, false);
+        chessObj.undo();
+        if (ev > maxEval) maxEval = ev;
+        if (ev > alpha) alpha = ev;
+        if (beta <= alpha) break;
+      }
+      return maxEval;
+    } else {
+      let minEval = 999999;
+      for (const m of moves) {
+        chessObj.move(m);
+        const ev = minimax(chessObj, depth - 1, alpha, beta, true);
+        chessObj.undo();
+        if (ev < minEval) minEval = ev;
+        if (ev < beta) beta = ev;
+        if (beta <= alpha) break;
+      }
+      return minEval;
+    }
+  }
+
   function fallbackBestMove(fen, level) {
     const tempGame = new Chess(fen);
     const moves = tempGame.moves({ verbose: true });
     if (!moves.length) return null;
 
-    // Bill plays completely random moves 75% of the time
-    if (level === "bot-bill" && Math.random() < 0.75) {
+    if (level === "bot-bill" && Math.random() < 0.70) {
+      return moves[Math.floor(Math.random() * moves.length)];
+    }
+    if (level === "bot-jamie" && Math.random() < 0.30) {
       return moves[Math.floor(Math.random() * moves.length)];
     }
 
-    // Jamie makes a random move 35% of the time and adds high evaluation noise
-    if (level === "bot-jamie" && Math.random() < 0.35) {
-      return moves[Math.floor(Math.random() * moves.length)];
-    }
+    // Order captures/checks first for fast alpha-beta pruning
+    moves.sort((a, b) => (b.captured ? 10 : 0) - (a.captured ? 10 : 0));
 
-    const noise = level === "bot-bill" ? 350 : level === "bot-jamie" ? 160 : 12;
+    const searchDepth = level === "bot-fischer" ? 3 : level === "bot-magnus" ? 2 : 1;
+    const noise = level === "bot-bill" ? 320 : level === "bot-jamie" ? 150 : 0;
     const isWhite = tempGame.turn() === "w";
     let bestMove = moves[0];
     let bestScore = isWhite ? -999999 : 999999;
 
     for (const m of moves) {
       tempGame.move(m);
-      let sc = fallbackEval(tempGame.fen()) + (Math.random() * noise * 2 - noise);
+      let sc = minimax(tempGame, searchDepth - 1, -999999, 999999, !isWhite);
+      if (noise > 0) sc += (Math.random() * noise * 2 - noise);
       tempGame.undo();
 
       if ((isWhite && sc > bestScore) || (!isWhite && sc < bestScore)) {
@@ -97,10 +196,9 @@ const ChessEngineWrapper = (() => {
     return bestMove;
   }
 
-  // Ask Stockfish for a bot move across all 4 named bots
+  // Ask Stockfish for a bot move across all 5 named bots
   function getBotMove(fen, difficulty) {
     return new Promise((resolve) => {
-      // Nerf Bill (65% random move) and Jamie (30% casual blunder)
       const tempGame = new Chess(fen);
       const legalMoves = tempGame.moves({ verbose: true });
       if (!legalMoves.length) return resolve(null);
@@ -115,13 +213,13 @@ const ChessEngineWrapper = (() => {
       const worker = getWorker();
       if (!worker) return resolve(fallbackBestMove(fen, difficulty));
 
-            const config = {
-        "bot-bill":    { skill: 0,  depth: 1 },
-        "bot-jamie":   { skill: 3,  depth: 3 },
-        "bot-levy":    { skill: 15, depth: 10 },
-        "bot-magnus":  { skill: 20, depth: 15 },
-        "bot-fischer": { skill: 20, depth: 20 }
-      }[difficulty] || { skill: 3, depth: 3 };
+      const config = {
+        "bot-bill":    { skill: 0,  movetime: 80 },
+        "bot-jamie":   { skill: 3,  movetime: 150 },
+        "bot-levy":    { skill: 15, movetime: 600 },
+        "bot-magnus":  { skill: 20, movetime: 1200 },
+        "bot-fischer": { skill: 20, movetime: 2200 }
+      }[difficulty] || { skill: 3, movetime: 150 };
 
       let finished = false;
       const timer = setTimeout(() => {
@@ -129,8 +227,7 @@ const ChessEngineWrapper = (() => {
           finished = true;
           resolve(fallbackBestMove(fen, difficulty));
         }
-      }, difficulty === "bot-fischer" ? 5500 : difficulty === "bot-magnus" ? 4000 : 2500);
-
+      }, config.movetime + 1200);
 
       worker.onmessage = (e) => {
         const line = String(e.data);
@@ -150,9 +247,10 @@ const ChessEngineWrapper = (() => {
 
       worker.postMessage(`setoption name Skill Level value ${config.skill}`);
       worker.postMessage(`position fen ${fen}`);
-      worker.postMessage(`go depth ${config.depth}`);
+      worker.postMessage(`go movetime ${config.movetime}`);
     });
   }
+
 
  
   // Evaluate a single FEN from the side-to-move's perspective (in centipawns)
