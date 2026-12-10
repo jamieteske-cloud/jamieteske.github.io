@@ -3,946 +3,193 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Play Chess | jamieteske-cloud.github.io</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: #302e2b; color: #fff; display: flex; min-height: 100vh; }
-    .nav { width: 64px; background: #262522; border-right: 1px solid #3d3b38; display: flex; flex-direction: column; align-items: center; padding: 16px 0; gap: 18px; }
-    .nav-logo { font-size: 28px; color: #81b64c; font-weight: bold; }
-    .nav-btn { color: #bababa; font-size: 11px; text-align: center; cursor: pointer; padding: 8px 4px; border-radius: 6px; width: 52px; }
-    .nav-btn:hover, .nav-btn.active { background: #3c3a37; color: #fff; }
-    .wrap { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 24px; padding: 16px; }
-    .board-col { width: 100%; max-width: 500px; display: flex; flex-direction: column; gap: 8px; }
-    .player { display: flex; justify-content: space-between; align-items: center; padding: 4px; }
-    .p-left { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; }
-    .avatar { width: 34px; height: 34px; background: #4b4844; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
-    .clock { background: #21201d; color: #bababa; font-family: monospace; font-size: 20px; font-weight: 700; padding: 6px 12px; border-radius: 4px; }
-    .clock.active { background: #fff; color: #161512; }
-    .board-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 4px; overflow: hidden; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
-    #board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%; user-select: none; }
-    .sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-    .sq.light { background: #ebecd0; }
-    .sq.dark { background: #739552; }
-    .sq.sel::after, .sq.last::after { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 51, 0.5); pointer-events: none; }
-    .sq.dot::before { content: ""; width: 28%; height: 28%; border-radius: 50%; background: rgba(0, 0, 0, 0.18); z-index: 2; }
-    .sq.ring::before { content: ""; position: absolute; inset: 6%; border-radius: 50%; border: 4px solid rgba(0, 0, 0, 0.18); z-index: 2; }
-    .piece { font-size: clamp(32px, 6.5vw, 48px); line-height: 1; z-index: 1; pointer-events: none; }
-    .piece.w { color: #ffffff; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
-    .piece.b { color: #1a1917; text-shadow: 0 1px 1px rgba(255, 255, 255, 0.35); }
-    .coord-r { position: absolute; top: 2px; left: 4px; font-size: 11px; font-weight: 700; pointer-events: none; }
-    .coord-f { position: absolute; bottom: 2px; right: 4px; font-size: 11px; font-weight: 700; pointer-events: none; }
-    .light .coord-r, .light .coord-f { color: #739552; }
-    .dark .coord-r, .dark .coord-f { color: #ebecd0; }
-    .panel { background: #262522; border-radius: 6px; width: 100%; max-width: 340px; height: 580px; display: flex; flex-direction: column; overflow: hidden; }
-    .p-head { background: #21201d; padding: 14px 16px; font-weight: 700; border-bottom: 1px solid #3d3b38; display: flex; justify-content: space-between; }
-    .status { background: #383632; padding: 10px 16px; font-size: 14px; font-weight: 600; color: #81b64c; }
-    .moves { flex: 1; overflow-y: auto; padding: 12px 16px; font-family: monospace; font-size: 14px; line-height: 1.7; color: #e0e0e0; }
-    .controls { background: #21201d; padding: 14px 16px; border-top: 1px solid #3d3b38; display: flex; flex-direction: column; gap: 10px; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    select, button.sec { background: #3c3a37; color: #fff; border: none; padding: 10px; border-radius: 5px; font-weight: 600; cursor: pointer; }
-    button.play { background: #81b64c; color: #fff; border: none; border-bottom: 4px solid #45753c; padding: 13px; border-radius: 6px; font-size: 16px; font-weight: 800; cursor: pointer; }
-    button.play:hover { background: #9bc963; }
-
-    /* Multiplayer Modal */
-    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 50; align-items: center; justify-content: center; padding: 16px; }
-    .modal-card { background: #262522; border: 1px solid #3d3b38; border-radius: 8px; padding: 24px; width: 100%; max-width: 340px; text-align: center; display: flex; flex-direction: column; gap: 14px; }
-    .modal-title { font-size: 18px; font-weight: 800; }
-    .code-box { background: #161512; border: 1px dashed #81b64c; color: #81b64c; font-family: monospace; font-size: 32px; font-weight: 800; letter-spacing: 6px; padding: 14px; border-radius: 6px; user-select: all; }
-    .code-input { background: #161512; border: 1px solid #4b4844; color: #fff; font-family: monospace; font-size: 26px; font-weight: 700; letter-spacing: 6px; text-align: center; padding: 12px; border-radius: 6px; width: 100%; outline: none; }
-    .code-input:focus { border-color: #81b64c; }
-    .modal-msg { font-size: 13px; color: #bababa; min-height: 18px; }
-    /* Game Review Badges & Modal */
-    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 800; margin-left: 6px; color: #fff; }
-    .b-book { background: #a88865; }
-    .b-brilliant { background: #1baca6; }
-    .b-great { background: #5c8bb0; }
-    .b-good { background: #81b64c; }
-    .b-mistake { background: #e6912c; }
-    .b-blunder { background: #ca3431; }
-    .review-list { max-height: 280px; overflow-y: auto; text-align: left; background: #161512; border-radius: 6px; padding: 10px; font-family: monospace; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
-    .review-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #262522; padding-bottom: 4px; }
-
-    @media (max-width: 768px) {
-      body { flex-direction: column; }
-      .nav { width: 100%; flex-direction: row; justify-content: center; padding: 8px; border-right: none; border-bottom: 1px solid #3d3b38; }
-      .panel { height: auto; max-width: 500px; }
-      .moves { max-height: 140px; }
-    }
-  </style>
+  <title>Play Chess - jamieteske-cloud.github.io</title>
+  
+  <!-- Chessboard.js CSS -->
+  <link rel="stylesheet" href="https://unpkg.com" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="nav">
-    <div class="nav-logo">&#9822;</div>
-    <div class="nav-btn active" id="navLocal">&#9812;<br>Play</div>
-    <div class="nav-btn" id="navOnline">&#127760;<br>Online</div>
-    <div class="nav-btn" id="navFlip">&#8645;<br>Flip</div>
-  </div>
+  <div class="app-container">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar">
+      <div class="logo">♞</div>
+      <button class="nav-item active" id="navPlay">
+        <span>♟</span>
+        <small>Play</small>
+      </button>
+      <button class="nav-item" id="navOnline">
+        <span>🌐</span>
+        <small>Online</small>
+      </button>
+      <button class="nav-item" id="navFlip">
+        <span>⇅</span>
+        <small>Flip</small>
+      </button>
+      <button class="nav-item" id="navProfile">
+        <span>👤</span>
+        <small id="navUsername">Log In</small>
+      </button>
+    </aside>
 
-  <!-- Host / Join Online Modal -->
-  <div class="modal-bg" id="onlineModal">
-    <div class="modal-card">
-      <div class="modal-title">Online Multiplayer</div>
-      <div class="row">
-        <button class="play" id="btnHost" style="padding:10px;font-size:14px;">Host Game</button>
-        <button class="sec" id="btnShowJoin" style="padding:10px;font-size:14px;">Join Game</button>
-      </div>
-
-      <div id="hostPane" style="display:none;flex-direction:column;gap:8px;">
-        <div style="font-size:13px;color:#bababa;">Share this 6-digit password with your friend:</div>
-        <div class="code-box" id="hostCodeDisplay">------</div>
-      </div>
-
-      <div id="joinPane" style="display:none;flex-direction:column;gap:8px;">
-        <div style="font-size:13px;color:#bababa;">Enter your friend's 6-digit password:</div>
-        <input type="text" id="joinCodeInput" class="code-input" maxlength="6" inputmode="numeric" placeholder="000000" />
-        <button class="play" id="btnConnect" style="padding:10px;font-size:14px;">Connect &amp; Start</button>
-      </div>
-
-      <div class="modal-msg" id="onlineMsg">Choose Host or Join to play a friend.</div>
-      <button class="sec" id="btnCloseModal">Close</button>
-    </div>
-  </div>
-
-  <div class="wrap">
-    <div class="board-col">
-      <div class="player">
-        <div class="p-left"><div class="avatar">&#129302;</div><span id="topName">Bot (Black)</span></div>
+    <!-- Center Board Area -->
+    <main class="board-section">
+      <!-- Top Player Bar -->
+      <div class="player-bar">
+        <div class="player-info">
+          <div class="avatar bot-avatar" id="topAvatar">🤖</div>
+          <span class="player-name" id="topName">Bot (Black)</span>
+        </div>
         <div class="clock" id="topClock">10:00</div>
       </div>
 
-      <div class="board-wrap">
-        <div id="board"></div>
+      <!-- Chessboard Container -->
+      <div id="board" class="chess-board"></div>
+
+      <!-- Bottom Player Bar -->
+      <div class="player-bar">
+        <div class="player-info">
+          <div class="avatar user-avatar" id="bottomAvatar">♟</div>
+          <span class="player-name" id="bottomName">You (White)</span>
+        </div>
+        <div class="clock active-clock" id="bottomClock">10:00</div>
+      </div>
+    </main>
+
+    <!-- Right Control & Move Panel -->
+    <section class="right-panel">
+      <div class="panel-header">
+        <h2>Play Chess</h2>
+        <span class="domain-tag">jamieteske-cloud.github.io</span>
       </div>
 
-      <div class="player">
-        <div class="p-left"><div class="avatar">&#9814;</div><span id="botName">You (White)</span></div>
-        <div class="clock active" id="botClock">10:00</div>
-      </div>
-    </div>
+      <div class="status-banner" id="statusText">White to move</div>
 
-    <div class="panel">
-      <div class="p-head"><span>Play Chess</span><span style="font-size:12px;color:#bababa;">jamieteske-cloud.github.io</span></div>
-      <div class="status" id="status">White to move</div>
-      <div class="moves" id="pgn"></div>
-      <div class="controls">
-        <div class="row">
-          <select id="mode">
-            <option value="ai">vs Computer</option>
-            <option value="pvp">Pass &amp; Play</option>
-            <option value="online">Online Match</option>
+      <!-- Move History / Game Review List -->
+      <div class="move-list-container" id="moveList"></div>
+
+      <!-- Post-Game Review Summary Bar (Hidden until review runs) -->
+      <div class="review-summary hidden" id="reviewSummary">
+        <div class="review-header">
+          <strong>Stockfish Game Review</strong>
+          <span id="reviewStatus">Analyzing...</span>
+        </div>
+        <div class="review-counts" id="reviewCounts"></div>
+      </div>
+
+      <!-- Game Controls -->
+      <div class="controls-area">
+        <div class="select-row">
+          <select id="modeSelect">
+            <option value="bot-easy">Bot: Easy (800)</option>
+            <option value="bot-med" selected>Bot: Medium (1400)</option>
+            <option value="bot-hard">Bot: Hard (2200)</option>
+            <option value="local">Pass &amp; Play</option>
+            <option value="online">Online Multiplayer</option>
           </select>
-          <select id="time">
-            <option value="600">10 min</option>
-            <option value="300">5 min</option>
+
+          <select id="timeSelect">
+            <option value="60">1 min</option>
             <option value="180">3 min</option>
-            <option value="0">Unlimited</option>
+            <option value="300">5 min</option>
+            <option value="600" selected>10 min</option>
           </select>
         </div>
-        <div class="row">
-          <button class="sec" id="undoBtn">&#8617; Takeback</button>
-          <button class="sec" id="flipBtn">&#8645; Flip Board</button>
+
+        <div class="action-row">
+          <button class="btn-secondary" id="takebackBtn">↩ Takeback</button>
+          <button class="btn-secondary" id="flipBtn">⇅ Flip Board</button>
         </div>
-               <button class="sec" id="reviewBtn" style="display:none;background:#5c8bb0;color:#fff;">&#128269; Game Review</button>
-        <button class="play" id="newBtn">New Game</button>
+
+        <button class="btn-secondary full-width hidden" id="reviewBtn">🔍 Run Game Review</button>
+        <button class="btn-primary full-width" id="newGameBtn">New Game</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Online Multiplayer Modal -->
+  <div class="modal-backdrop hidden" id="onlineModal">
+    <div class="modal-card">
+      <div class="modal-top">
+        <h3>Online Multiplayer</h3>
+        <button class="close-btn" id="closeOnlineModal">✕</button>
+      </div>
+      <p class="modal-sub">Play a friend across devices using a 6-digit room code.</p>
+      
+      <div class="online-box">
+        <button class="btn-primary full-width" id="hostRoomBtn">Create Room (Play White)</button>
+        <div id="hostDisplay" class="code-box hidden">
+          <span>Share this code:</span>
+          <strong id="roomCodeText">------</strong>
+        </div>
+      </div>
+
+      <div class="divider">OR</div>
+
+      <div class="online-box">
+        <div class="join-row">
+          <input type="text" id="joinCodeInput" maxlength="6" placeholder="Enter 6-digit code" />
+          <button class="btn-secondary" id="joinRoomBtn">Join</button>
+        </div>
+      </div>
+      <p class="online-status" id="onlineStatusMsg">Ready to connect.</p>
+    </div>
+  </div>
+
+  <!-- Profile & Last 10 Games Modal -->
+  <div class="modal-backdrop hidden" id="profileModal">
+    <div class="modal-card wide-modal">
+      <div class="modal-top">
+        <h3 id="profileModalTitle">Player Profile</h3>
+        <button class="close-btn" id="closeProfileModal">✕</button>
+      </div>
+
+      <!-- Login / Register Form -->
+      <div id="authSection">
+        <p class="modal-sub">Log in or create a local profile to save your last 10 games.</p>
+        <input type="text" id="usernameInput" placeholder="Username" class="text-input" />
+        <input type="password" id="passwordInput" placeholder="Password" class="text-input" />
+        <button class="btn-primary full-width" id="loginSubmitBtn">Log In / Create Account</button>
+        <p class="online-status" id="authMsg"></p>
+      </div>
+
+      <!-- Logged-in History View -->
+      <div id="historySection" class="hidden">
+        <div class="profile-bar">
+          <div>
+            <strong id="loggedUserDisplay">Player</strong>
+            <span class="badge b-good" id="recordDisplay">0W - 0L - 0D</span>
+          </div>
+          <button class="btn-secondary" id="logoutBtn">Log Out</button>
+        </div>
+        <h4>Last 10 Games (Click to Load &amp; Review)</h4>
+        <div class="saved-games-list" id="savedGamesList"></div>
       </div>
     </div>
   </div>
-  <div class="modal-bg" id="reviewModal">
-    <div class="modal-card" style="max-width:400px;">
-      <div class="modal-title">Stockfish Game Review</div>
-      <div class="modal-msg" id="reviewStatus">Ready to analyze match...</div>
-      <div class="review-list" id="reviewList"></div>
-      <button class="sec" id="btnCloseReview">Close</button>
+
+  <!-- Promotion Modal -->
+  <div class="modal-backdrop hidden" id="promoModal">
+    <div class="modal-card promo-card">
+      <h3>Promote Pawn To</h3>
+      <div class="promo-choices">
+        <button data-piece="q">♕</button>
+        <button data-piece="r">♖</button>
+        <button data-piece="b">♗</button>
+        <button data-piece="n">♘</button>
+      </div>
     </div>
   </div>
-  <script>
-    const peerScript = document.createElement('script');
-        peerScript.src = 'https://unpkg.com' + '/peerjs@1.5.4/dist/peerjs.min.js';
-  document.head.appendChild(peerScript);
-  </script>
-  <script>
-    class ChessEngine {
-      constructor() {
-        this.reset();
-      }
 
-      reset() {
-        this.board = new Array(8);
-        this.board[0] = ['bR', 'bN', 'bB', 'bQ', 'bK', 'bB', 'bN', 'bR'];
-        this.board[1] = ['bP', 'bP', 'bP', 'bP', 'bP', 'bP', 'bP', 'bP'];
-        this.board[2] = [null, null, null, null, null, null, null, null];
-        this.board[3] = [null, null, null, null, null, null, null, null];
-        this.board[4] = [null, null, null, null, null, null, null, null];
-        this.board[5] = [null, null, null, null, null, null, null, null];
-        this.board[6] = ['wP', 'wP', 'wP', 'wP', 'wP', 'wP', 'wP', 'wP'];
-        this.board[7] = ['wR', 'wN', 'wB', 'wQ', 'wK', 'wB', 'wN', 'wR'];
-        this.turn = 'w';
-        this.castling = { wK: true, wQ: true, bK: true, bQ: true };
-        this.epTarget = null;
-        this.history = new Array();
-        this.snapshots = new Array();
-      }
-
-      cloneBoard(b) {
-        return b.map(function(row) { return row.slice(); });
-      }
-
-      inBounds(r, c) {
-        return r >= 0 && r < 8 && c >= 0 && c < 8;
-      }
-
-      sqName(r, c) {
-        return 'abcdefgh'.charAt(c) + (8 - r);
-      }
-
-      parseSq(sq) {
-        return { r: 8 - parseInt(sq.charAt(1), 10), c: 'abcdefgh'.indexOf(sq.charAt(0)) };
-      }
-
-      pseudoMoves(b, r, c, castling, ep) {
-        const piece = b[r][c];
-        if (!piece) return new Array();
-        const color = piece.charAt(0);
-        const type = piece.charAt(1);
-        const opp = color === 'w' ? 'b' : 'w';
-        const moves = new Array();
-
-        function add(tr, tc, extra) {
-          const m = { fromR: r, fromC: c, toR: tr, toC: tc, piece: piece, captured: b[tr][tc] };
-          if (extra) {
-            for (const k in extra) m[k] = extra[k];
-          }
-          moves.push(m);
-        }
-
-        if (type === 'P') {
-          const dir = color === 'w' ? -1 : 1;
-          const startRow = color === 'w' ? 6 : 1;
-          const promoRow = color === 'w' ? 0 : 7;
-
-          if (this.inBounds(r + dir, c) && !b[r + dir][c]) {
-            add(r + dir, c, { promo: r + dir === promoRow });
-            if (r === startRow && !b[r + 2 * dir][c]) {
-              add(r + 2 * dir, c, { doublePawn: true });
-            }
-          }
-          const dcs = [-1, 1];
-          for (let i = 0; i < dcs.length; i++) {
-            const tr = r + dir;
-            const tc = c + dcs[i];
-            if (!this.inBounds(tr, tc)) continue;
-            if (b[tr][tc] && b[tr][tc].charAt(0) === opp) {
-              add(tr, tc, { promo: tr === promoRow });
-            } else if (ep && ep.r === tr && ep.c === tc) {
-              add(tr, tc, { epCapture: true, captured: opp + 'P' });
-            }
-          }
-        } else if (type === 'N') {
-          const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
-          for (let i = 0; i < jumps.length; i++) {
-            const tr = r + jumps[i][0];
-            const tc = c + jumps[i][1];
-            if (this.inBounds(tr, tc) && (!b[tr][tc] || b[tr][tc].charAt(0) === opp)) add(tr, tc);
-          }
-        } else if (type === 'K') {
-          for (let dr = -1; dr <= 1; dr++) {
-            for (let dc = -1; dc <= 1; dc++) {
-              if (!dr && !dc) continue;
-              const tr = r + dr;
-              const tc = c + dc;
-              if (this.inBounds(tr, tc) && (!b[tr][tc] || b[tr][tc].charAt(0) === opp)) add(tr, tc);
-            }
-          }
-          if (castling) {
-            const homeR = color === 'w' ? 7 : 0;
-            if (r === homeR && c === 4) {
-              if (castling[color + 'K'] && !b[homeR][5] && !b[homeR][6]) {
-                add(homeR, 6, { castle: 'K' });
-              }
-              if (castling[color + 'Q'] && !b[homeR][3] && !b[homeR][2] && !b[homeR][1]) {
-                add(homeR, 2, { castle: 'Q' });
-              }
-            }
-          }
-        } else {
-          const dirs = new Array();
-          if (type === 'R' || type === 'Q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
-          if (type === 'B' || type === 'Q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
-          for (let i = 0; i < dirs.length; i++) {
-            let tr = r + dirs[i][0];
-            let tc = c + dirs[i][1];
-            while (this.inBounds(tr, tc)) {
-              if (!b[tr][tc]) {
-                add(tr, tc);
-              } else {
-                if (b[tr][tc].charAt(0) === opp) add(tr, tc);
-                break;
-              }
-              tr += dirs[i][0];
-              tc += dirs[i][1];
-            }
-          }
-        }
-        return moves;
-      }
-
-      isSquareAttacked(b, targetR, targetC, byColor) {
-        for (let r = 0; r < 8; r++) {
-          for (let c = 0; c < 8; c++) {
-            if (b[r][c] && b[r][c].charAt(0) === byColor) {
-              const moves = this.pseudoMoves(b, r, c, null, null);
-              for (let i = 0; i < moves.length; i++) {
-                if (moves[i].toR === targetR && moves[i].toC === targetC) return true;
-              }
-            }
-          }
-        }
-        return false;
-      }
-
-      inCheck(b, color) {
-        const opp = color === 'w' ? 'b' : 'w';
-        for (let r = 0; r < 8; r++) {
-          for (let c = 0; c < 8; c++) {
-            if (b[r][c] === color + 'K') {
-              return this.isSquareAttacked(b, r, c, opp);
-            }
-          }
-        }
-        return false;
-      }
-      applyRawMove(b, m) {
-        const nb = this.cloneBoard(b);
-        nb[m.toR][m.toC] = m.promo ? (m.piece.charAt(0) + 'Q') : m.piece;
-        nb[m.fromR][m.fromC] = null;
-        if (m.epCapture) {
-          nb[m.fromR][m.toC] = null;
-        }
-        if (m.castle === 'K') {
-          nb[m.fromR][5] = nb[m.fromR][7];
-          nb[m.fromR][7] = null;
-        } else if (m.castle === 'Q') {
-          nb[m.fromR][3] = nb[m.fromR][0];
-          nb[m.fromR][0] = null;
-        }
-        return nb;
-      }
-
-      legalMoves(filterSquare) {
-        const all = new Array();
-        const opp = this.turn === 'w' ? 'b' : 'w';
-        for (let r = 0; r < 8; r++) {
-          for (let c = 0; c < 8; c++) {
-            if (filterSquare && (filterSquare.r !== r || filterSquare.c !== c)) continue;
-            if (this.board[r][c] && this.board[r][c].charAt(0) === this.turn) {
-              const candidates = this.pseudoMoves(this.board, r, c, this.castling, this.epTarget);
-              for (let i = 0; i < candidates.length; i++) {
-                const m = candidates[i];
-                if (m.castle) {
-                  if (this.inCheck(this.board, this.turn)) continue;
-                  const passC = m.castle === 'K' ? 5 : 3;
-                  if (this.isSquareAttacked(this.board, m.fromR, passC, opp)) continue;
-                }
-                const nextBoard = this.applyRawMove(this.board, m);
-                if (!this.inCheck(nextBoard, this.turn)) {
-                  m.from = this.sqName(m.fromR, m.fromC);
-                  m.to = this.sqName(m.toR, m.toC);
-                  all.push(m);
-                }
-              }
-            }
-          }
-        }
-        return all;
-      }
-
-      makeMove(fromSq, toSq) {
-        const legal = this.legalMoves(null);
-        let chosen = null;
-        for (let i = 0; i < legal.length; i++) {
-          if (legal[i].from === fromSq && legal[i].to === toSq) {
-            chosen = legal[i];
-            break;
-          }
-        }
-        if (!chosen) return null;
-
-        this.snapshots.push({
-          board: this.cloneBoard(this.board),
-          turn: this.turn,
-          castling: Object.assign({}, this.castling),
-          epTarget: this.epTarget ? Object.assign({}, this.epTarget) : null,
-          history: this.history.slice()
-        });
-
-        this.board = this.applyRawMove(this.board, chosen);
-
-        if (chosen.piece === 'wK') { this.castling.wK = false; this.castling.wQ = false; }
-        if (chosen.piece === 'bK') { this.castling.bK = false; this.castling.bQ = false; }
-        if (chosen.from === 'a1' || chosen.to === 'a1') this.castling.wQ = false;
-        if (chosen.from === 'h1' || chosen.to === 'h1') this.castling.wK = false;
-        if (chosen.from === 'a8' || chosen.to === 'a8') this.castling.bQ = false;
-        if (chosen.from === 'h8' || chosen.to === 'h8') this.castling.bK = false;
-
-        this.epTarget = chosen.doublePawn
-          ? { r: (chosen.fromR + chosen.toR) / 2, c: chosen.fromC }
-          : null;
-
-        this.turn = this.turn === 'w' ? 'b' : 'w';
-        const nowCheck = this.inCheck(this.board, this.turn);
-        const nowMate = nowCheck && this.legalMoves(null).length === 0;
-        const suffix = nowMate ? '#' : (nowCheck ? '+' : '');
-
-        const pType = chosen.piece.charAt(1);
-        const pLetter = pType === 'P' ? (chosen.captured ? chosen.from.charAt(0) : '') : pType;
-        const label = chosen.castle === 'K' ? ('O-O' + suffix)
-          : chosen.castle === 'Q' ? ('O-O-O' + suffix)
-          : (pLetter + (chosen.captured ? 'x' : '') + chosen.to + (chosen.promo ? '=Q' : '') + suffix);
-
-        chosen.san = label;
-        this.history.push(chosen);
-        return chosen;
-      }
-
-      undo() {
-        const snap = this.snapshots.pop();
-        if (!snap) return false;
-        this.board = snap.board;
-        this.turn = snap.turn;
-        this.castling = snap.castling;
-        this.epTarget = snap.epTarget;
-        this.history = snap.history;
-        return true;
-      }      toFEN() {
-        const rows = new Array();
-        for (let r = 0; r < 8; r++) {
-          let empty = 0;
-          let rowStr = '';
-          for (let c = 0; c < 8; c++) {
-            const p = this.board[r][c];
-            if (!p) {
-              empty++;
-            } else {
-              if (empty > 0) { rowStr += empty; empty = 0; }
-              const ch = p.charAt(1);
-              rowStr += p.charAt(0) === 'w' ? ch.toUpperCase() : ch.toLowerCase();
-            }
-          }
-          if (empty > 0) rowStr += empty;
-          rows.push(rowStr);
-        }
-        let cStr = '';
-        if (this.castling.wK) cStr += 'K';
-        if (this.castling.wQ) cStr += 'Q';
-        if (this.castling.bK) cStr += 'k';
-        if (this.castling.bQ) cStr += 'q';
-        if (!cStr) cStr = '-';
-        const epStr = this.epTarget ? this.sqName(this.epTarget.r, this.epTarget.c) : '-';
-        return rows.join('/') + ' ' + this.turn + ' ' + cStr + ' ' + epStr + ' 0 ' + (Math.floor(this.history.length / 2) + 1);
-      }
-
-    }
-    const game = new ChessEngine();
-    const boardEl = document.getElementById('board');
-    const statusEl = document.getElementById('status');
-    const pgnEl = document.getElementById('pgn');
-    const modeEl = document.getElementById('mode');
-    const timeEl = document.getElementById('time');
-
-    const GLYPHS = {
-      wK: '&#9812;', wQ: '&#9813;', wR: '&#9814;', wB: '&#9815;', wN: '&#9816;', wP: '&#9817;',
-      bK: '&#9818;', bQ: '&#9819;', bR: '&#9820;', bB: '&#9821;', bN: '&#9822;', bP: '&#9823;'
-    };
-    const VALS = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
-    const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-    const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
-
-    let sel = null;
-    let hints = new Array();
-    let flipped = false;
-    let wSec = 600, bSec = 600, timer = null, timeOut = false;
-
-    // --- Multiplayer State ---
-    let peer = null;
-    let conn = null;
-    let myColor = 'w';
-    const PREFIX = 'jamieteske-chess-';
-
-    function fmt(s) {
-      if (Number(timeEl.value) === 0) return '&infin;';
-      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-    }
-
-    function updateClocks() {
-      const topC = document.getElementById('topClock');
-      const botC = document.getElementById('botClock');
-      topC.innerHTML = fmt(flipped ? wSec : bSec);
-      botC.innerHTML = fmt(flipped ? bSec : wSec);
-      topC.className = 'clock' + (game.turn === (flipped ? 'w' : 'b') ? ' active' : '');
-      botC.className = 'clock' + (game.turn === (flipped ? 'b' : 'w') ? ' active' : '');
-    }
-
-    function startTimer() {
-      clearInterval(timer);
-      if (Number(timeEl.value) === 0) return;
-      timer = setInterval(function() {
-        if (timeOut || game.legalMoves(null).length === 0) return clearInterval(timer);
-        if (game.turn === 'w') {
-          if (--wSec <= 0) { timeOut = true; statusEl.textContent = 'Time out! Black wins.'; }
-        } else {
-          if (--bSec <= 0) { timeOut = true; statusEl.textContent = 'Time out! White wins.'; }
-        }
-        updateClocks();
-      }, 1000);
-    }
-
-    function draw() {
-      boardEl.innerHTML = '';
-      const rList = flipped ? RANKS.slice().reverse() : RANKS;
-      const fList = flipped ? FILES.slice().reverse() : FILES;
-      const last = game.history.length ? game.history[game.history.length - 1] : null;
-
-      rList.forEach(function(r, ri) {
-        fList.forEach(function(f, fi) {
-          const sq = f + r;
-          const pos = game.parseSq(sq);
-          const isLight = (pos.r + pos.c) % 2 === 0;
-          const div = document.createElement('div');
-          div.className = 'sq ' + (isLight ? 'light' : 'dark');
-          if (sel === sq) div.classList.add('sel');
-          if (last && (last.from === sq || last.to === sq)) div.classList.add('last');
-
-          const h = hints.find(function(m) { return m.to === sq; });
-          if (h) div.classList.add(h.captured ? 'ring' : 'dot');
-
-          if (fi === 0) {
-            const cr = document.createElement('span');
-            cr.className = 'coord-r';
-            cr.textContent = r;
-            div.appendChild(cr);
-          }
-          if (ri === 7) {
-            const cf = document.createElement('span');
-            cf.className = 'coord-f';
-            cf.textContent = f;
-            div.appendChild(cf);
-          }
-
-          const p = game.board[pos.r][pos.c];
-          if (p) {
-            const sp = document.createElement('span');
-            sp.className = 'piece ' + p.charAt(0);
-            sp.innerHTML = GLYPHS[p];
-            div.appendChild(sp);
-          }
-          div.onclick = function() { clickSq(sq); };
-          boardEl.appendChild(div);
-        });
-      });
-
-            if (modeEl.value === 'online') {
-        const myLabel = myColor === 'w' ? 'You (White)' : 'You (Black)';
-        const oppLabel = myColor === 'w' ? 'Friend (Black)' : 'Friend (White)';
-        const topIsWhite = flipped;
-        document.getElementById('topName').textContent = (topIsWhite === (myColor === 'w')) ? myLabel : oppLabel;
-        document.getElementById('botName').textContent = (topIsWhite === (myColor === 'w')) ? oppLabel : myLabel;
-      } else {
-        document.getElementById('topName').textContent = flipped ? 'You (White)' : (modeEl.value === 'ai' ? 'Bot (Black)' : 'Player 2 (Black)');
-        document.getElementById('botName').textContent = flipped ? (modeEl.value === 'ai' ? 'Bot (Black)' : 'Player 2 (Black)') : 'You (White)';
-      }
-      updateClocks();
-    }
-
-        function updateStatus() {
-      const legalCount = game.legalMoves(null).length;
-      const inChk = game.inCheck(game.board, game.turn);
-      const side = game.turn === 'w' ? 'White' : 'Black';
-      const reviewBtn = document.getElementById('reviewBtn');
-
-      if (legalCount === 0) {
-        reviewBtn.style.display = 'block';
-        if (inChk) {
-          const winnerColor = game.turn === 'w' ? 'b' : 'w';
-          if (modeEl.value === 'online') {
-            statusEl.textContent = (winnerColor === myColor) ? 'You won!' : 'You lost,';
-          } else if (modeEl.value === 'ai') {
-            statusEl.textContent = (winnerColor === 'w') ? 'You won!' : 'You lost,';
-          } else {
-            statusEl.textContent = (winnerColor === 'w' ? 'White' : 'Black') + ' won!';
-          }
-        } else {
-          statusEl.textContent = 'Draw — Stalemate!';
-        }
-      } else {
-        reviewBtn.style.display = 'none';
-        if (modeEl.value === 'online') {
-          const isMyTurn = game.turn === myColor;
-          statusEl.textContent = (isMyTurn ? 'Your turn (' : "Friend's turn (") + side + ')' + (inChk ? ' — Check!' : '');
-        } else {
-          statusEl.textContent = side + ' to move' + (inChk ? ' (Check!)' : '');
-        }
-      }
-
-      const movesText = new Array();
-      for (let i = 0; i < game.history.length; i += 2) {
-        const num = Math.floor(i / 2) + 1;
-        const w = game.history[i].san;
-        const b = game.history[i + 1] ? (' ' + game.history[i + 1].san) : '';
-        movesText.push(num + '. ' + w + b);
-      }
-      pgnEl.textContent = movesText.join('  ');
-      pgnEl.scrollTop = pgnEl.scrollHeight;
-    }
-
-
-    function botMove() {
-      const moves = game.legalMoves(null);
-      if (!moves.length || timeOut) return;
-      let best = moves[0], bestScore = -999;
-      moves.forEach(function(m) {
-        let s = Math.random() * 0.5;
-        if (m.captured) s += VALS[m.captured.charAt(1)] * 10 - VALS[m.piece.charAt(1)];
-        if (m.promo) s += 8;
-        if (s > bestScore) { bestScore = s; best = m; }
-      });
-      game.makeMove(best.from, best.to);
-      draw();
-      updateStatus();
-    }
-    function clickSq(sq) {
-      if (timeOut || game.legalMoves(null).length === 0) return;
-      if (modeEl.value === 'ai' && game.turn === 'b') return;
-            if (modeEl.value === 'online' && (!roomTopic || game.turn !== myColor)) return;
-
-      if (sel) {
-        const mv = game.makeMove(sel, sq);
-        if (mv) {
-          if (game.history.length === 1) startTimer();
-                    if (modeEl.value === 'online' && roomTopic) {
-            sendOnlineData({ type: 'move', from: sel, to: sq });
-          }
-          sel = null;
-          hints = new Array();
-          draw();
-          updateStatus();
-          if (modeEl.value === 'ai' && game.legalMoves(null).length > 0) setTimeout(botMove, 250);
-          return;
-        }
-      }
-      const pos = game.parseSq(sq);
-      const p = game.board[pos.r][pos.c];
-      if (p && p.charAt(0) === game.turn) {
-        sel = sq;
-        hints = game.legalMoves(pos);
-      } else {
-        sel = null;
-        hints = new Array();
-      }
-      draw();
-    }
-
-    function reset(notifyPeer) {
-      clearInterval(timer);
-      game.reset();
-      sel = null;
-      hints = new Array();
-      timeOut = false;
-      wSec = bSec = Number(timeEl.value);
-      if (modeEl.value === 'online') {
-        flipped = (myColor === 'b');
-                if (notifyPeer && roomTopic) sendOnlineData({ type: 'reset', time: timeEl.value });
-      }
-      draw();
-      updateStatus();
-    }
-
-         // --- HTTPS Host & Join Handlers (School Wi-Fi Safe) ---
-    let roomTopic = null;
-    let matchStarted = false;
-    const modal = document.getElementById('onlineModal');
-    const hostPane = document.getElementById('hostPane');
-    const joinPane = document.getElementById('joinPane');
-    const onlineMsg = document.getElementById('onlineMsg');
-        let seenIds = {};
-
-    async function sendOnlineData(payload) {
-      if (!roomTopic) return;
-      payload.sender = myColor;
-      payload.ts = Date.now();
-      try {
-        const res = await fetch('https://' + 'ntfy.sh/' + roomTopic, {
-          method: 'POST',
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) {
-          onlineMsg.textContent = 'Send error (' + res.status + ')';
-        }
-      } catch (err) {
-        onlineMsg.textContent = 'Network blocked: ' + err.message;
-      }
-    }
-
-    function startRoomListener(code, role) {
-      clearInterval(pollTimer);
-      roomTopic = 'jamiechess-' + code;
-      myColor = role;
-      seenIds = {};
-
-      async function checkRoom() {
-        if (!roomTopic) return;
-        try {
-          const res = await fetch('https://' + 'ntfy.sh/' + roomTopic + '/json?poll=1&since=2m&_=' + Date.now(), {
-            cache: 'no-store'
-          });
-          if (!res.ok) {
-            onlineMsg.textContent = 'Server status: ' + res.status;
-            return;
-          }
-          const text = await res.text();
-          const lines = text.trim().split('\n');
-          for (let i = 0; i < lines.length; i++) {
-            if (!lines[i]) continue;
-            const env = JSON.parse(lines[i]);
-            if (env.event !== 'message' || seenIds[env.id]) continue;
-            seenIds[env.id] = true;
-
-            const data = JSON.parse(env.message);
-            if (!data || data.sender === myColor) continue;
-
-            if (data.type === 'join' && myColor === 'w' && !matchStarted) {
-              matchStarted = true;
-              modeEl.value = 'online';
-              modal.style.display = 'none';
-              reset(false);
-              sendOnlineData({ type: 'start', time: timeEl.value });
-            } else if (data.type === 'start' && myColor === 'b' && !matchStarted) {
-              matchStarted = true;
-              timeEl.value = data.time;
-              modeEl.value = 'online';
-              modal.style.display = 'none';
-              reset(false);
-            } else if (data.type === 'move') {
-              if (data.ply === game.history.length + 1) {
-                const applied = game.makeMove(data.from, data.to);
-                if (applied) {
-                  if (game.history.length === 1) startTimer();
-                  draw();
-                  updateStatus();
-                }
-              }
-            } else if (data.type === 'reset') {
-              timeEl.value = data.time;
-              reset(false);
-            }
-          }
-        } catch (err) {
-          onlineMsg.textContent = 'Check error: ' + err.message;
-        }
-      }
-
-      checkRoom();
-      pollTimer = setInterval(checkRoom, 3000);
-    }
-
-
-    document.getElementById('navOnline').onclick = function() {
-      modal.style.display = 'flex';
-    };
-    document.getElementById('btnCloseModal').onclick = function() {
-      modal.style.display = 'none';
-    };
-
-    document.getElementById('btnHost').onclick = function() {
-      joinPane.style.display = 'none';
-      hostPane.style.display = 'flex';
-      matchStarted = false;
-      const code = String(Math.floor(100000 + Math.random() * 900000));
-      document.getElementById('hostCodeDisplay').textContent = code;
-      onlineMsg.textContent = 'Room ready! Share code ' + code + ' with your friend.';
-      startRoomListener(code, 'w');
-    };
-
-    document.getElementById('btnShowJoin').onclick = function() {
-      hostPane.style.display = 'none';
-      joinPane.style.display = 'flex';
-      onlineMsg.textContent = 'Type the 6-digit password from the host.';
-    };
-
-    document.getElementById('btnConnect').onclick = function() {
-      const code = document.getElementById('joinCodeInput').value.trim();
-      if (code.length !== 6) {
-        onlineMsg.textContent = 'Please enter all 6 digits.';
-        return;
-      }
-      onlineMsg.textContent = 'Joining room ' + code + '...';
-      matchStarted = false;
-      startRoomListener(code, 'b');
-      setTimeout(function() { sendOnlineData({ type: 'join' }); }, 300);
-    };
-
-
-    document.getElementById('newBtn').onclick = function() { reset(true); };
-    modeEl.onchange = function() { reset(false); };
-    timeEl.onchange = function() { reset(true); };
-    document.getElementById('undoBtn').onclick = function() {
-      if (timeOut || modeEl.value === 'online') return;
-      game.undo();
-      if (modeEl.value === 'ai') game.undo();
-      sel = null;
-      hints = new Array();
-      draw();
-      updateStatus();
-    };
-    const flipFn = function() { flipped = !flipped; draw(); };
-    document.getElementById('flipBtn').onclick = flipFn;
-    document.getElementById('navFlip').onclick = flipFn;
-
-    reset(false);
-  
-    // --- Post-Game Stockfish Move Review ---
-    const reviewModal = document.getElementById('reviewModal');
-    const reviewStatus = document.getElementById('reviewStatus');
-    const reviewList = document.getElementById('reviewList');
-    let sfWorker = null;
-
-    function initStockfish() {
-      if (sfWorker) return sfWorker;
-      try {
-        const sfUrl = 'https://cdnjs.' + 'cloudflare.com' + '/ajax/libs/stockfish.js/10.0.2/stockfish.js';
-        const blob = new Blob(["importScripts('" + sfUrl + "');"], { type: 'application/javascript' });
-        sfWorker = new Worker(URL.createObjectURL(blob));
-      } catch (e) {
-        sfWorker = null;
-      }
-      return sfWorker;
-    }
-
-    function fastFallbackEval(fen) {
-      const vals = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 0, p: -100, n: -320, b: -330, r: -500, q: -900, k: 0 };
-      const rows = fen.split(' ')[0].split('/');
-      let score = 0;
-      for (let r = 0; r < 8; r++) {
-        let c = 0;
-        for (let i = 0; i < rows[r].length; i++) {
-          const ch = rows[r].charAt(i);
-          if (ch >= '1' && ch <= '8') {
-            c += parseInt(ch, 10);
-          } else {
-            score += vals[ch] || 0;
-            if ((r === 3 || r === 4) && (c === 3 || c === 4)) {
-              score += (ch >= 'A' && ch <= 'Z') ? 20 : -20;
-            }
-            c++;
-          }
-        }
-      }
-      return score;
-    }
-
-        function evalPosition(worker, fen, isFirst) {
-      return new Promise(function(resolve) {
-        if (!worker) return resolve(fastFallbackEval(fen));
-        let done = false;
-        let lastScore = null;
-        const turnSide = fen.split(' ')[1];
-
-        const timer = setTimeout(function() {
-          if (!done) {
-            done = true;
-            resolve(lastScore !== null ? lastScore : fastFallbackEval(fen));
-          }
-        }, isFirst ? 3500 : 1200);
-
-        worker.onerror = function() {
-          if (!done) { done = true; clearTimeout(timer); resolve(fastFallbackEval(fen)); }
-        };
-
-        worker.onmessage = function(e) {
-          const line = String(e.data);
-          if (line.indexOf('score cp ') !== -1) {
-            const m = line.match(/score cp (-?\d+)/);
-            if (m) lastScore = parseInt(m[1], 10);
-          } else if (line.indexOf('score mate ') !== -1) {
-            const m = line.match(/score mate (-?\d+)/);
-            if (m) {
-              const mateIn = parseInt(m[1], 10);
-              lastScore = (mateIn === 0 ? -10000 : (mateIn > 0 ? 10000 : -10000));
-            }
-          } else if (line.indexOf('bestmove') === 0) {
-            if (!done) {
-              done = true;
-              clearTimeout(timer);
-              resolve(lastScore !== null ? lastScore : fastFallbackEval(fen));
-            }
-          }
-        };
-
-        worker.postMessage('position fen ' + fen);
-        worker.postMessage('go depth 10');
-      });
-    }
-
-        function classifyMove(moveIndex, side, cpLoss, prevScore, newScore, moveObj) {
-      if (moveIndex < 6 && cpLoss <= 110) return { label: 'Book', cls: 'b-book' };
-      const swingForMover = newScore - prevScore;
-      const isMajorOrMinor = moveObj.piece.charAt(1) === 'Q' || moveObj.piece.charAt(1) === 'R' || moveObj.piece.charAt(1) === 'B' || moveObj.piece.charAt(1) === 'N';
-      const isSacrifice = moveObj.captured === null && isMajorOrMinor && moveObj.san.indexOf('#') === -1;
-      if (cpLoss <= 20 && swingForMover >= 220 && isSacrifice) return { label: 'Brilliant !!', cls: 'b-brilliant' };
-      if ((moveObj.san && moveObj.san.indexOf('#') !== -1) || (cpLoss <= 30 && swingForMover >= 150)) {
-        return { label: 'Great !', cls: 'b-great' };
-      }
-      if (cpLoss <= 190) return { label: 'Good', cls: 'b-good' };
-      if (cpLoss <= 380) return { label: 'Mistake ?', cls: 'b-mistake' };
-      return { label: 'Blunder ??', cls: 'b-blunder' };
-    }
-
-
-    async function runGameReview() {
-      reviewModal.style.display = 'flex';
-      reviewList.innerHTML = '';
-      if (game.history.length === 0) {
-        reviewStatus.textContent = 'No moves to review.';
-        return;
-      }
-
-      const worker = initStockfish();
-      const replay = new ChessEngine();
-      const fens = [replay.toFEN()];
-      for (let i = 0; i < game.history.length; i++) {
-        replay.makeMove(game.history[i].from, game.history[i].to);
-        fens.push(replay.toFEN());
-      }
-
-      const evals = new Array();
-      for (let i = 0; i < fens.length; i++) {
-        reviewStatus.textContent = 'Stockfish analyzing move ' + i + ' of ' + game.history.length + '...';
-        const sc = await evalPosition(worker, fens[i], i === 0);
-        evals.push(sc);
-      }
-
-      reviewStatus.textContent = 'Analysis complete (' + game.history.length + ' moves)';
-      for (let i = 0; i < game.history.length; i++) {
-        const mv = game.history[i];
-        const side = mv.piece.charAt(0);
-                const before = evals[i];
-        const afterForMover = -evals[i + 1];
-        const cpLoss = Math.max(0, before - afterForMover);
-        const tag = classifyMove(i, side, cpLoss, before, afterForMover, mv);
-
-        const row = document.createElement('div');
-        row.className = 'review-row';
-        const moveNum = Math.floor(i / 2) + 1;
-        const prefix = side === 'w' ? (moveNum + '. ') : (moveNum + '... ');
-        row.innerHTML = '<span>' + prefix + '<strong>' + mv.san + '</strong></span><span class="badge ' + tag.cls + '">' + tag.label + '</span>';
-        reviewList.appendChild(row);
-      }
-    }
-
-    document.getElementById('reviewBtn').onclick = runGameReview;
-    document.getElementById('btnCloseReview').onclick = function() {
-      reviewModal.style.display = 'none';
-    };
-
-    </script>
+  <!-- Dependencies: jQuery (required by chessboard.js), chess.js, chessboard.js, PeerJS -->
+ <script src="https://jquery.com"></script>
+<script src="https://cloudflare.com"></script>
+<script src="https://unpkg.com"></script>
+<script src="https://unpkg.com"></script> 
+
+  <!-- App Scripts -->
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
+
