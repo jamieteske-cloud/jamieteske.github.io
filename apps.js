@@ -7,6 +7,44 @@ let board = null;
 let selectedSq = null;
 let pendingPromo = null;
 let moveTags = [];
+let levyRookQuoteShown = false;
+
+const BOT_QUOTES = {
+  "bot-bill": {
+    start: "hi, I’m new to chess wanna play?",
+    botWin: "well played!",
+    botLoss: "well played!"
+  },
+  "bot-jamie": {
+    start: "good luck, you’ll need it",
+    botWin: "well played.",
+    botLoss: "I didn’t lose, I mearly failed to win!"
+  },
+  "bot-levy": {
+    start: "I’m known as the Gm hunter for a reason.",
+    rook: "and he sacrificed the ROOOOOOK!",
+    botWin: "don’t worry I didn’t expect you to win.",
+    botLoss: "I lost? How!?"
+  },
+  "bot-magnus": {
+    start: "you won’t win.",
+    botWin: "still the world champ.",
+    botLoss: "I should have gone with checkers."
+  },
+  "bot-fischer": {
+    start: "I advise you to resign.",
+    botWin: "I hate chess.",
+    botLoss: "did my cat mittens teach you?"
+  }
+};
+
+function showBotQuote(text) {
+  const bubble = document.getElementById("botChatBubble");
+  const textEl = document.getElementById("botChatText");
+  if (!bubble || !textEl || !text) return;
+  textEl.textContent = `"${text}"`;
+  bubble.classList.remove("hidden");
+}
 
 // Clocks & Game State
 let whiteTime = 600;
@@ -149,6 +187,16 @@ function executeMove(from, to, promotion, isRemote = false) {
   if (game.history().length === 1) startClock();
   renderMoveList();
   updateStatus();
+  const mode = modeSelect.value;
+  if (mode.startsWith("bot-") && BOT_QUOTES[mode]) {
+    if (game.history().length === 1) {
+      showBotQuote(BOT_QUOTES[mode].start);
+    }
+    if (mode === "bot-levy" && !levyRookQuoteShown && move.color === "w" && move.captured === "r") {
+      levyRookQuoteShown = true;
+      showBotQuote(BOT_QUOTES["bot-levy"].rook);
+    }
+  }
 
   if (!isRemote && modeSelect.value === "online" && conn && conn.open) {
     conn.send({ type: "move", from, to, promotion: promotion || "q" });
@@ -187,8 +235,16 @@ function endGame(message, resultLabel) {
   clearInterval(clockInterval);
   statusEl.textContent = message;
   reviewBtn.classList.remove("hidden");
+
+  const mode = modeSelect.value;
+  if (mode.startsWith("bot-") && BOT_QUOTES[mode]) {
+    if (resultLabel === "Black") showBotQuote(BOT_QUOTES[mode].botWin);
+    else if (resultLabel === "White") showBotQuote(BOT_QUOTES[mode].botLoss);
+  }
+
   saveGameToProfile(resultLabel);
 }
+
 
 // --- 3. Clocks & Reset ---
 function formatTime(sec) {
