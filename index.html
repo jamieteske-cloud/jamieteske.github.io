@@ -181,14 +181,28 @@
   </div>
 
   <!-- Dependencies: jQuery (required by chessboard.js), chess.js, chessboard.js, PeerJS -->
-   <script src="https://jquery.com"></script>
-  <script src="https://cloudflare.com"></script>
-  <script src="https://unpkg.com"></script>
-  <script src="https://unpkg.com"></script>
+     <script>
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "https:/" + "/https://unpkg.com";
+    document.head.appendChild(css);
 
-  <!-- App Scripts -->
-  <script src="engine.js"></script>
-  <script src="app.js"></script>
+    const scripts = [
+      "https:/" + "/https://jquery.com",
+      "https:/" + "/https://cloudflare.com",
+      "https:/" + "/https://unpkg.com",
+      "https:/" + "/https://unpkg.com",
+      "engine.js",
+      "apps.js"
+    ];
+
+    scripts.forEach((src) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = false;
+      document.body.appendChild(s);
+    });
+  </script>
 </body>
 </html>
 
