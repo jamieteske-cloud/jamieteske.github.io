@@ -773,16 +773,29 @@
       onlineMsg.textContent = 'Type the 6-digit password from the host.';
     };
 
+        let joinRetryTimer = null;
+
     document.getElementById('btnConnect').onclick = function() {
       const code = document.getElementById('joinCodeInput').value.trim();
       if (code.length !== 6) {
         onlineMsg.textContent = 'Please enter all 6 digits.';
         return;
       }
-      onlineMsg.textContent = 'Joining room ' + code + '...';matchStarted = false;
+      onlineMsg.textContent = 'Joining room ' + code + '...';
+      matchStarted = false;
       startRoomListener(code, 'b');
-      sendOnlineData({ type: 'join' });
+
+      clearInterval(joinRetryTimer);
+      setTimeout(function() { sendOnlineData({ type: 'join' }); }, 250);
+      joinRetryTimer = setInterval(function() {
+        if (matchStarted) {
+          clearInterval(joinRetryTimer);
+        } else {
+          sendOnlineData({ type: 'join' });
+        }
+      }, 1500);
     };
+
 
 
     document.getElementById('newBtn').onclick = function() { reset(true); };
