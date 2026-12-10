@@ -779,7 +779,7 @@
         onlineMsg.textContent = 'Please enter all 6 digits.';
         return;
       }
-      onlineMsg.textContent = 'Joining room ' + code + '...';
+      onlineMsg.textContent = 'Joining room ' + code + '...';matchStarted = false;
       startRoomListener(code, 'b');
       sendOnlineData({ type: 'join' });
     };
