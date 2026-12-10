@@ -674,54 +674,81 @@
       });
     }
 
-        let seenIds = {};
+            let seenIds = {};
+    let streamController = null;
 
-    function startRoomListener(code, role) {
+    function handleIncomingEnvelope(line) {
+      if (!line) return;
+      try {
+        const envelope = JSON.parse(line);
+        if (envelope.event !== 'message' || seenIds[envelope.id]) return;
+        seenIds[envelope.id] = true;
+
+        const data = JSON.parse(envelope.message);
+        if (data.sender === myColor) return;
+
+        if (data.type === 'join' && myColor === 'w') {
+          modeEl.value = 'online';
+          modal.style.display = 'none';
+          reset(false);
+          sendOnlineData({ type: 'start', time: timeEl.value });
+        } else if (data.type === 'start' && myColor === 'b') {
+          timeEl.value = data.time;
+          modeEl.value = 'online';
+          modal.style.display = 'none';
+          reset(false);
+        } else if (data.type === 'move') {
+          game.makeMove(data.from, data.to);
+          if (game.history.length === 1) startTimer();
+          draw();
+          updateStatus();
+        } else if (data.type === 'reset') {
+          timeEl.value = data.time;
+          reset(false);
+        }
+      } catch (e) {}
+    }
+
+    async function startRoomListener(code, role) {
       clearInterval(pollTimer);
+      if (streamController) streamController.abort();
       roomTopic = PREFIX + code;
       myColor = role;
       seenIds = {};
 
+      // Fast 300ms backup poll + instant HTTP stream
       pollTimer = setInterval(async function() {
         if (!roomTopic) return;
         try {
-          const res = await fetch('https://' + 'ntfy.sh/' + roomTopic + '/json?poll=1&since=2m&_=' + Date.now(), {
+          const res = await fetch('https://' + 'ntfy.sh/' + roomTopic + '/json?poll=1&since=30s&_=' + Date.now(), {
             cache: 'no-store'
           });
           const text = await res.text();
           const lines = text.trim().split('\n');
-          for (let i = 0; i < lines.length; i++) {
-            if (!lines[i]) continue;
-            const envelope = JSON.parse(lines[i]);
-            if (envelope.event !== 'message' || seenIds[envelope.id]) continue;
-            seenIds[envelope.id] = true;
-
-            const data = JSON.parse(envelope.message);
-            if (data.sender === myColor) continue;
-
-            if (data.type === 'join' && myColor === 'w') {
-              modeEl.value = 'online';
-              modal.style.display = 'none';
-              reset(false);
-              sendOnlineData({ type: 'start', time: timeEl.value });
-            } else if (data.type === 'start' && myColor === 'b') {
-              timeEl.value = data.time;
-              modeEl.value = 'online';
-              modal.style.display = 'none';
-              reset(false);
-            } else if (data.type === 'move') {
-              game.makeMove(data.from, data.to);
-              if (game.history.length === 1) startTimer();
-              draw();
-              updateStatus();
-            } else if (data.type === 'reset') {
-              timeEl.value = data.time;
-              reset(false);
-            }
-          }
+          for (let i = 0; i < lines.length; i++) handleIncomingEnvelope(lines[i]);
         } catch (e) {}
-      }, 800);
+      }, 350);
+
+      try {
+        streamController = new AbortController();
+        const streamRes = await fetch('https://' + 'ntfy.sh/' + roomTopic + '/json?since=30s', {
+          signal: streamController.signal,
+          cache: 'no-store'
+        });
+        const reader = streamRes.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          buffer += decoder.decode(chunk.value, { stream: true });
+          const parts = buffer.split('\n');
+          buffer = parts.pop();
+          for (let i = 0; i < parts.length; i++) handleIncomingEnvelope(parts[i]);
+        }
+      } catch (e) {}
     }
+
 
 
     document.getElementById('navOnline').onclick = function() {
