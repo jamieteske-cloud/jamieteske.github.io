@@ -38,7 +38,7 @@ function initBoard() {
   board = Chessboard("board", {
     draggable: true,
     position: "start",
-          pieceTheme: "https:/" + "/https://chessboardjs.com{piece}.png",
+      pieceTheme: atob("aHR0cHM6Ly9jaGVzc2JvYXJkanMuY29tL2ltZy9jaGVzc3BpZWNlcy93aWtpcGVkaWEve3BpZWNlfS5wbmc="),
     onDragStart: onDragStart,
     onDrop: onDrop,
     onSnapEnd: () => board.position(game.fen())
