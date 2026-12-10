@@ -656,89 +656,72 @@
       updateStatus();
     }
 
-        // --- HTTPS Host & Join Handlers (School Wi-Fi Friendly) ---
+         // --- HTTPS Host & Join Handlers (School Wi-Fi Safe) ---
     let roomTopic = null;
-    let pollTimer = null;
-    let lastMsgId = '';
+    let matchStarted = false;
     const modal = document.getElementById('onlineModal');
     const hostPane = document.getElementById('hostPane');
     const joinPane = document.getElementById('joinPane');
     const onlineMsg = document.getElementById('onlineMsg');
+    const KV_APP = 'jamieteskechess2026';
 
     function sendOnlineData(payload) {
       if (!roomTopic) return;
       payload.sender = myColor;
-      fetch('https://ntfy.sh/' + roomTopic, {
-        method: 'POST',
-        body: JSON.stringify(payload)
+      payload.ts = Date.now();
+      const encoded = encodeURIComponent(JSON.stringify(payload));
+      fetch('https://' + 'keyvalue.immanuel.co/api/KeyVal/UpdateValue/' + KV_APP + '/' + roomTopic + '/' + encoded, {
+        method: 'POST'
       });
-    }
-
-            let seenIds = {};
-    let streamController = null;
-
-    function handleIncomingEnvelope(line) {
-      if (!line) return;
-      try {
-        const envelope = JSON.parse(line);
-        if (envelope.event !== 'message' || seenIds[envelope.id]) return;
-        seenIds[envelope.id] = true;
-
-        const data = JSON.parse(envelope.message);
-        if (data.sender === myColor) return;
-
-        if (data.type === 'join' && myColor === 'w') {
-          modeEl.value = 'online';
-          modal.style.display = 'none';
-          reset(false);
-          sendOnlineData({ type: 'start', time: timeEl.value });
-        } else if (data.type === 'start' && myColor === 'b') {
-          timeEl.value = data.time;
-          modeEl.value = 'online';
-          modal.style.display = 'none';
-          reset(false);
-        } else if (data.type === 'move') {
-          game.makeMove(data.from, data.to);
-          if (game.history.length === 1) startTimer();
-          draw();
-          updateStatus();
-        } else if (data.type === 'reset') {
-          timeEl.value = data.time;
-          reset(false);
-        }
-      } catch (e) {}
     }
 
     function startRoomListener(code, role) {
       clearInterval(pollTimer);
-      roomTopic = PREFIX + code;
+      roomTopic = 'room_' + code;
       myColor = role;
-      seenIds = {};
+      let lastTs = 0;
 
-      async function checkMessages() {
+      pollTimer = setInterval(async function() {
         if (!roomTopic) return;
         try {
-          const res = await fetch('https://' + 'ntfy.sh/' + roomTopic + '/json?poll=1&since=30s&_=' + Date.now(), {
+          const res = await fetch('https://' + 'keyvalue.immanuel.co/api/KeyVal/GetValue/' + KV_APP + '/' + roomTopic + '?_=' + Date.now(), {
             cache: 'no-store'
           });
-          if (!res.ok) {
-            onlineMsg.textContent = 'Network status: ' + res.status + ' (retrying...)';
-            return;
-          }
-          const text = await res.text();
-          const lines = text.trim().split('\n');
-          for (let i = 0; i < lines.length; i++) {
-            handleIncomingEnvelope(lines[i]);
-          }
-        } catch (err) {
-          onlineMsg.textContent = 'Connection blocked on this Wi-Fi.';
-        }
-      }
+          if (!res.ok) return;
+          const raw = await res.json();
+          if (!raw) return;
+          const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+          if (!data || data.sender === myColor || data.ts <= lastTs) return;
+          lastTs = data.ts;
 
-      checkMessages();
-      pollTimer = setInterval(checkMessages, 1200);
+          if (data.type === 'join' && myColor === 'w' && !matchStarted) {
+            matchStarted = true;
+            modeEl.value = 'online';
+            modal.style.display = 'none';
+            reset(false);
+            sendOnlineData({ type: 'start', time: timeEl.value });
+          } else if (data.type === 'start' && myColor === 'b' && !matchStarted) {
+            matchStarted = true;
+            timeEl.value = data.time;
+            modeEl.value = 'online';
+            modal.style.display = 'none';
+            reset(false);
+          } else if (data.type === 'move') {
+            if (data.ply === game.history.length + 1) {
+              const applied = game.makeMove(data.from, data.to);
+              if (applied) {
+                if (game.history.length === 1) startTimer();
+                draw();
+                updateStatus();
+              }
+            }
+          } else if (data.type === 'reset') {
+            timeEl.value = data.time;
+            reset(false);
+          }
+        } catch (e) {}
+      }, 1500);
     }
-
 
     document.getElementById('navOnline').onclick = function() {
       modal.style.display = 'flex';
@@ -750,12 +733,11 @@
     document.getElementById('btnHost').onclick = function() {
       joinPane.style.display = 'none';
       hostPane.style.display = 'flex';
+      matchStarted = false;
       const code = String(Math.floor(100000 + Math.random() * 900000));
       document.getElementById('hostCodeDisplay').textContent = code;
-      onlineMsg.textContent = 'Room ready! Waiting for friend to enter ' + code + '...';
-      matchStarted = false;
-      startRoomListener(code, 'w'); 
-
+      onlineMsg.textContent = 'Room ready! Share code ' + code + ' with your friend.';
+      startRoomListener(code, 'w');
     };
 
     document.getElementById('btnShowJoin').onclick = function() {
@@ -763,8 +745,6 @@
       joinPane.style.display = 'flex';
       onlineMsg.textContent = 'Type the 6-digit password from the host.';
     };
-
-        let joinRetryTimer = null;
 
     document.getElementById('btnConnect').onclick = function() {
       const code = document.getElementById('joinCodeInput').value.trim();
@@ -775,18 +755,8 @@
       onlineMsg.textContent = 'Joining room ' + code + '...';
       matchStarted = false;
       startRoomListener(code, 'b');
-
-      clearInterval(joinRetryTimer);
-      setTimeout(function() { sendOnlineData({ type: 'join' }); }, 250);
-      joinRetryTimer = setInterval(function() {
-        if (matchStarted) {
-          clearInterval(joinRetryTimer);
-        } else {
-          sendOnlineData({ type: 'join' });
-        }
-      }, 1500);
+      setTimeout(function() { sendOnlineData({ type: 'join' }); }, 300);
     };
-
 
 
     document.getElementById('newBtn').onclick = function() { reset(true); };
