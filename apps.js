@@ -294,6 +294,8 @@ function resetGame(notifyPeer = true) {
 
   reviewBtn.classList.add("hidden");
   reviewSummary.classList.add("hidden");
+    levyRookQuoteShown = false;
+  document.getElementById("botChatBubble").classList.add("hidden");
   moveListEl.innerHTML = "";
 
   if (modeSelect.value === "online") {
@@ -315,7 +317,8 @@ function updatePlayerLabels() {
     "bot-bill": "Bill",
     "bot-jamie": "Jamie",
     "bot-levy": "Levy",
-    "bot-magnus": "Magnus"
+     "bot-magnus": "Magnus",
+    "bot-fischer": "Bobby Fischer"
   };
   const oppLabel = mode.startsWith("bot-")
     ? (botNames[mode] || "Bot")
