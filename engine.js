@@ -115,11 +115,12 @@ const ChessEngineWrapper = (() => {
       const worker = getWorker();
       if (!worker) return resolve(fallbackBestMove(fen, difficulty));
 
-      const config = {
-        "bot-bill":   { skill: 0,  depth: 1 },
-        "bot-jamie":  { skill: 3,  depth: 3 },
-        "bot-levy":   { skill: 15, depth: 10 },
-        "bot-magnus": { skill: 20, depth: 16 }
+            const config = {
+        "bot-bill":    { skill: 0,  depth: 1 },
+        "bot-jamie":   { skill: 3,  depth: 3 },
+        "bot-levy":    { skill: 15, depth: 10 },
+        "bot-magnus":  { skill: 20, depth: 15 },
+        "bot-fischer": { skill: 20, depth: 20 }
       }[difficulty] || { skill: 3, depth: 3 };
 
       let finished = false;
@@ -128,7 +129,8 @@ const ChessEngineWrapper = (() => {
           finished = true;
           resolve(fallbackBestMove(fen, difficulty));
         }
-      }, difficulty === "bot-magnus" ? 4000 : 2500);
+      }, difficulty === "bot-fischer" ? 5500 : difficulty === "bot-magnus" ? 4000 : 2500);
+
 
       worker.onmessage = (e) => {
         const line = String(e.data);
