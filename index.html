@@ -690,7 +690,23 @@
       modal.style.display = 'none';
     };
 
+        const peerConfig = {
+      debug: 1,
+      config: {
+        iceServers: [
+                    { urls: 'stun:https://google.com' },
+          { urls: 'stun:https://google.com' },
+          { urls: 'stun:https://twilio.com' }
+
+        ]
+      }
+    };
+
     document.getElementById('btnHost').onclick = function() {
+      if (typeof Peer === 'undefined') {
+        onlineMsg.textContent = 'Still loading network library — wait 2 seconds and tap Host again.';
+        return;
+      }
       joinPane.style.display = 'none';
       hostPane.style.display = 'flex';
       const code = String(Math.floor(100000 + Math.random() * 900000));
@@ -698,15 +714,20 @@
       onlineMsg.textContent = 'Creating room...';
 
       if (peer) peer.destroy();
-      peer = new Peer(PREFIX + code);
+      peer = new Peer(PREFIX + code, peerConfig);
       peer.on('open', function() {
-        onlineMsg.textContent = 'Waiting for friend to enter code...';
+        onlineMsg.textContent = 'Room ready! Keep this screen open while friend enters ' + code;
       });
       peer.on('connection', function(incoming) {
+        onlineMsg.textContent = 'Friend found! Starting match...';
         setupConnection(incoming, 'w');
       });
+      peer.on('disconnected', function() {
+        onlineMsg.textContent = 'Reconnecting room...';
+        peer.reconnect();
+      });
       peer.on('error', function(err) {
-        onlineMsg.textContent = 'Error: ' + err.type;
+        onlineMsg.textContent = 'Host error: ' + err.type;
       });
     };
 
@@ -717,6 +738,10 @@
     };
 
     document.getElementById('btnConnect').onclick = function() {
+      if (typeof Peer === 'undefined') {
+        onlineMsg.textContent = 'Still loading network library — wait 2 seconds and tap Connect again.';
+        return;
+      }
       const code = document.getElementById('joinCodeInput').value.trim();
       if (code.length !== 6) {
         onlineMsg.textContent = 'Please enter all 6 digits.';
@@ -724,15 +749,16 @@
       }
       onlineMsg.textContent = 'Connecting to ' + code + '...';
       if (peer) peer.destroy();
-      peer = new Peer();
+      peer = new Peer(peerConfig);
       peer.on('open', function() {
-        const outgoing = peer.connect(PREFIX + code);
+        const outgoing = peer.connect(PREFIX + code, { reliable: true });
         setupConnection(outgoing, 'b');
       });
       peer.on('error', function(err) {
-        onlineMsg.textContent = 'Could not connect (' + err.type + '). Check the code.';
+        onlineMsg.textContent = 'Could not connect (' + err.type + '). Make sure host kept their screen open.';
       });
     };
+
 
     document.getElementById('newBtn').onclick = function() { reset(true); };
     modeEl.onchange = function() { reset(false); };
