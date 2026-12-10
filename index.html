@@ -663,65 +663,87 @@
     const hostPane = document.getElementById('hostPane');
     const joinPane = document.getElementById('joinPane');
     const onlineMsg = document.getElementById('onlineMsg');
-    const KV_APP = 'jamieteskechess2026';
+        let seenIds = {};
 
-    function sendOnlineData(payload) {
+    async function sendOnlineData(payload) {
       if (!roomTopic) return;
       payload.sender = myColor;
       payload.ts = Date.now();
-      const encoded = encodeURIComponent(JSON.stringify(payload));
-      fetch('https://' + 'keyvalue.immanuel.co/api/KeyVal/UpdateValue/' + KV_APP + '/' + roomTopic + '/' + encoded, {
-        method: 'POST'
-      });
+      try {
+        const res = await fetch('https://' + 'ntfy.sh/' + roomTopic, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          onlineMsg.textContent = 'Send error (' + res.status + ')';
+        }
+      } catch (err) {
+        onlineMsg.textContent = 'Network blocked: ' + err.message;
+      }
     }
 
     function startRoomListener(code, role) {
       clearInterval(pollTimer);
-      roomTopic = 'room_' + code;
+      roomTopic = 'jamiechess-' + code;
       myColor = role;
-      let lastTs = 0;
+      seenIds = {};
 
-      pollTimer = setInterval(async function() {
+      async function checkRoom() {
         if (!roomTopic) return;
         try {
-          const res = await fetch('https://' + 'keyvalue.immanuel.co/api/KeyVal/GetValue/' + KV_APP + '/' + roomTopic + '?_=' + Date.now(), {
+          const res = await fetch('https://' + 'ntfy.sh/' + roomTopic + '/json?poll=1&since=2m&_=' + Date.now(), {
             cache: 'no-store'
           });
-          if (!res.ok) return;
-          const raw = await res.json();
-          if (!raw) return;
-          const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
-          if (!data || data.sender === myColor || data.ts <= lastTs) return;
-          lastTs = data.ts;
-
-          if (data.type === 'join' && myColor === 'w' && !matchStarted) {
-            matchStarted = true;
-            modeEl.value = 'online';
-            modal.style.display = 'none';
-            reset(false);
-            sendOnlineData({ type: 'start', time: timeEl.value });
-          } else if (data.type === 'start' && myColor === 'b' && !matchStarted) {
-            matchStarted = true;
-            timeEl.value = data.time;
-            modeEl.value = 'online';
-            modal.style.display = 'none';
-            reset(false);
-          } else if (data.type === 'move') {
-            if (data.ply === game.history.length + 1) {
-              const applied = game.makeMove(data.from, data.to);
-              if (applied) {
-                if (game.history.length === 1) startTimer();
-                draw();
-                updateStatus();
-              }
-            }
-          } else if (data.type === 'reset') {
-            timeEl.value = data.time;
-            reset(false);
+          if (!res.ok) {
+            onlineMsg.textContent = 'Server status: ' + res.status;
+            return;
           }
-        } catch (e) {}
-      }, 1500);
+          const text = await res.text();
+          const lines = text.trim().split('\n');
+          for (let i = 0; i < lines.length; i++) {
+            if (!lines[i]) continue;
+            const env = JSON.parse(lines[i]);
+            if (env.event !== 'message' || seenIds[env.id]) continue;
+            seenIds[env.id] = true;
+
+            const data = JSON.parse(env.message);
+            if (!data || data.sender === myColor) continue;
+
+            if (data.type === 'join' && myColor === 'w' && !matchStarted) {
+              matchStarted = true;
+              modeEl.value = 'online';
+              modal.style.display = 'none';
+              reset(false);
+              sendOnlineData({ type: 'start', time: timeEl.value });
+            } else if (data.type === 'start' && myColor === 'b' && !matchStarted) {
+              matchStarted = true;
+              timeEl.value = data.time;
+              modeEl.value = 'online';
+              modal.style.display = 'none';
+              reset(false);
+            } else if (data.type === 'move') {
+              if (data.ply === game.history.length + 1) {
+                const applied = game.makeMove(data.from, data.to);
+                if (applied) {
+                  if (game.history.length === 1) startTimer();
+                  draw();
+                  updateStatus();
+                }
+              }
+            } else if (data.type === 'reset') {
+              timeEl.value = data.time;
+              reset(false);
+            }
+          }
+        } catch (err) {
+          onlineMsg.textContent = 'Check error: ' + err.message;
+        }
+      }
+
+      checkRoom();
+      pollTimer = setInterval(checkRoom, 3000);
     }
+
 
     document.getElementById('navOnline').onclick = function() {
       modal.style.display = 'flex';
