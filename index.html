@@ -540,9 +540,12 @@
         });
       });
 
-      if (modeEl.value === 'online') {
-        document.getElementById('topName').textContent = flipped ? 'You (White)' : 'Friend (Black)';
-        document.getElementById('botName').textContent = flipped ? 'Friend (Black)' : 'You (White)';
+            if (modeEl.value === 'online') {
+        const myLabel = myColor === 'w' ? 'You (White)' : 'You (Black)';
+        const oppLabel = myColor === 'w' ? 'Friend (Black)' : 'Friend (White)';
+        const topIsWhite = flipped;
+        document.getElementById('topName').textContent = (topIsWhite === (myColor === 'w')) ? myLabel : oppLabel;
+        document.getElementById('botName').textContent = (topIsWhite === (myColor === 'w')) ? oppLabel : myLabel;
       } else {
         document.getElementById('topName').textContent = flipped ? 'You (White)' : (modeEl.value === 'ai' ? 'Bot (Black)' : 'Player 2 (Black)');
         document.getElementById('botName').textContent = flipped ? (modeEl.value === 'ai' ? 'Bot (Black)' : 'Player 2 (Black)') : 'You (White)';
@@ -671,23 +674,28 @@
       });
     }
 
+        let seenIds = {};
+
     function startRoomListener(code, role) {
       clearInterval(pollTimer);
       roomTopic = PREFIX + code;
       myColor = role;
-      lastMsgId = '';
+      seenIds = {};
 
       pollTimer = setInterval(async function() {
         if (!roomTopic) return;
         try {
-          const res = await fetch('https://ntfy.sh/' + roomTopic + '/json?poll=1&since=30s');
+          const res = await fetch('https://' + 'ntfy.sh/' + roomTopic + '/json?poll=1&since=2m&_=' + Date.now(), {
+            cache: 'no-store'
+          });
           const text = await res.text();
           const lines = text.trim().split('\n');
           for (let i = 0; i < lines.length; i++) {
             if (!lines[i]) continue;
             const envelope = JSON.parse(lines[i]);
-            if (envelope.event !== 'message' || envelope.id === lastMsgId) continue;
-            lastMsgId = envelope.id;
+            if (envelope.event !== 'message' || seenIds[envelope.id]) continue;
+            seenIds[envelope.id] = true;
+
             const data = JSON.parse(envelope.message);
             if (data.sender === myColor) continue;
 
@@ -712,8 +720,9 @@
             }
           }
         } catch (e) {}
-      }, 1000);
+      }, 800);
     }
+
 
     document.getElementById('navOnline').onclick = function() {
       modal.style.display = 'flex';
