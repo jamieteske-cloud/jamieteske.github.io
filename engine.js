@@ -63,23 +63,30 @@ const ChessEngineWrapper = (() => {
     return score;
   }
 
-  // Fallback smart move picker if Stockfish CDN is blocked by firewall
+    // Fallback smart move picker if Stockfish CDN is blocked by firewall
   function fallbackBestMove(fen, level) {
     const tempGame = new Chess(fen);
     const moves = tempGame.moves({ verbose: true });
     if (!moves.length) return null;
 
-    if (level === "bot-easy") {
+    // Bill plays completely random moves 75% of the time
+    if (level === "bot-bill" && Math.random() < 0.75) {
       return moves[Math.floor(Math.random() * moves.length)];
     }
 
+    // Jamie makes a random move 35% of the time and adds high evaluation noise
+    if (level === "bot-jamie" && Math.random() < 0.35) {
+      return moves[Math.floor(Math.random() * moves.length)];
+    }
+
+    const noise = level === "bot-bill" ? 350 : level === "bot-jamie" ? 160 : 12;
     const isWhite = tempGame.turn() === "w";
     let bestMove = moves[0];
     let bestScore = isWhite ? -999999 : 999999;
 
     for (const m of moves) {
       tempGame.move(m);
-      let sc = fallbackEval(tempGame.fen()) + (Math.random() * 18 - 9);
+      let sc = fallbackEval(tempGame.fen()) + (Math.random() * noise * 2 - noise);
       tempGame.undo();
 
       if ((isWhite && sc > bestScore) || (!isWhite && sc < bestScore)) {
@@ -90,17 +97,30 @@ const ChessEngineWrapper = (() => {
     return bestMove;
   }
 
-  // Ask Stockfish for a bot move at 3 distinct difficulty levels
+  // Ask Stockfish for a bot move across all 4 named bots
   function getBotMove(fen, difficulty) {
     return new Promise((resolve) => {
+      // Nerf Bill (65% random move) and Jamie (30% casual blunder)
+      const tempGame = new Chess(fen);
+      const legalMoves = tempGame.moves({ verbose: true });
+      if (!legalMoves.length) return resolve(null);
+
+      if (difficulty === "bot-bill" && Math.random() < 0.65) {
+        return resolve(legalMoves[Math.floor(Math.random() * legalMoves.length)]);
+      }
+      if (difficulty === "bot-jamie" && Math.random() < 0.30) {
+        return resolve(legalMoves[Math.floor(Math.random() * legalMoves.length)]);
+      }
+
       const worker = getWorker();
       if (!worker) return resolve(fallbackBestMove(fen, difficulty));
 
       const config = {
-        "bot-easy": { skill: 1, depth: 2 },
-        "bot-med":  { skill: 8, depth: 6 },
-        "bot-hard": { skill: 20, depth: 12 }
-      }[difficulty] || { skill: 8, depth: 6 };
+        "bot-bill":   { skill: 0,  depth: 1 },
+        "bot-jamie":  { skill: 3,  depth: 3 },
+        "bot-levy":   { skill: 15, depth: 10 },
+        "bot-magnus": { skill: 20, depth: 16 }
+      }[difficulty] || { skill: 3, depth: 3 };
 
       let finished = false;
       const timer = setTimeout(() => {
@@ -108,7 +128,7 @@ const ChessEngineWrapper = (() => {
           finished = true;
           resolve(fallbackBestMove(fen, difficulty));
         }
-      }, 2500);
+      }, difficulty === "bot-magnus" ? 4000 : 2500);
 
       worker.onmessage = (e) => {
         const line = String(e.data);
@@ -132,6 +152,7 @@ const ChessEngineWrapper = (() => {
     });
   }
 
+ 
   // Evaluate a single FEN from the side-to-move's perspective (in centipawns)
   function evaluatePosition(fen, isFirst) {
     return new Promise((resolve) => {
