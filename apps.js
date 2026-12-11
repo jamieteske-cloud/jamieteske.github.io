@@ -100,9 +100,17 @@ function initBoard() {
     onSnapEnd: () => board.position(game.fen())
   });
 
-  $("#board").on("click", ".square-55d63", function () {
+    let lastTapAt = 0;
+
+  $("#board").on("touchend click", ".square-55d63", function (e) {
+    if (e.type === "touchend") {
+      lastTapAt = Date.now();
+    } else if (Date.now() - lastTapAt < 400) {
+      return;
+    }
     handleSquareClick($(this).attr("data-square"));
   });
+
 
   window.addEventListener("resize", () => board.resize());
 }
@@ -158,14 +166,38 @@ function onDrop(source, target) {
   if (!move) return "snapback";
 }
 
-function handleSquareClick(sq) {
-  if (!canMoveSide(game.turn())) return;
+function tryMoveWithPromo(from, to) {
+  const piece = game.get(from);
+  const isPromo =
+    piece &&
+    piece.type === "p" &&
+    ((piece.color === "w" && to[1] === "8") || (piece.color === "b" && to[1] === "1"));
 
-  if (selectedSq) {
-    const move = executeMove(selectedSq, sq, "q");
+  if (isPromo) {
+    const legal = game.moves({ square: from, verbose: true }).some((m) => m.to === to);
+    if (!legal) return false;
+    pendingPromo = { from, to };
+    document.getElementById("promoModal").classList.remove("hidden");
+    return true;
+  }
+
+  return Boolean(executeMove(from, to, "q"));
+}
+
+function handleSquareClick(sq) {
+  if (!sq || !canMoveSide(game.turn())) return;
+
+  if (selectedSq === sq) {
     selectedSq = null;
     clearHighlights();
-    if (move) return;
+    return;
+  }
+
+  if (selectedSq) {
+    const moved = tryMoveWithPromo(selectedSq, sq);
+    selectedSq = null;
+    clearHighlights();
+    if (moved) return;
   }
 
   const piece = game.get(sq);
