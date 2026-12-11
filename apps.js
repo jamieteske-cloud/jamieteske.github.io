@@ -92,7 +92,7 @@ function getPieceSvg(piece) {
 // --- 1. Chessboard Initialization & Legal Move Highlights ---
 function initBoard() {
   board = Chessboard("board", {
-    draggable: true,
+    draggable: false,
     position: "start",
           pieceTheme: getPieceSvg,
     onDragStart: onDragStart,
