@@ -338,6 +338,8 @@ function resetGame(notifyPeer = true) {
     board.orientation(myOnlineColor === "w" ? "white" : "black");
   }
   updatePlayerLabels();
+  updateCapturedAndMaterial();
+  updateOpeningBanner(true);
   updateClockDisplay();
   updateStatus();
 
@@ -366,6 +368,67 @@ function updatePlayerLabels() {
   document.getElementById("bottomName").textContent = `${isFlipped ? oppLabel : userLabel} (${isFlipped ? "Black" : "White"})`;
   document.getElementById("topName").textContent = `${isFlipped ? userLabel : oppLabel} (${isFlipped ? "White" : "Black"})`;
 
+}
+
+function updateCapturedAndMaterial() {
+  const topEl = document.getElementById("topCaptured");
+  const bottomEl = document.getElementById("bottomCaptured");
+  if (!topEl || !bottomEl) return;
+
+  const startCounts = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+  const vals = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+  const icons = { q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+  const order = ["q", "r", "b", "n", "p"];
+
+  const onBoard = {
+    w: { p: 0, n: 0, b: 0, r: 0, q: 0 },
+    b: { p: 0, n: 0, b: 0, r: 0, q: 0 }
+  };
+
+  game.board().flat().forEach((sq) => {
+    if (sq && onBoard[sq.color][sq.type] !== undefined) {
+      onBoard[sq.color][sq.type]++;
+    }
+  });
+
+  // Pieces White captured (missing Black pieces) and vice versa
+  const capturedBy = { w: "", b: "" };
+  const mat = { w: 0, b: 0 };
+
+  order.forEach((t) => {
+    mat.w += onBoard.w[t] * vals[t];
+    mat.b += onBoard.b[t] * vals[t];
+    capturedBy.w += icons[t].repeat(Math.max(0, startCounts[t] - onBoard.b[t]));
+    capturedBy.b += icons[t].repeat(Math.max(0, startCounts[t] - onBoard.w[t]));
+  });
+
+  const diff = mat.w - mat.b;
+  const formatSide = (side) => {
+    const edge = (side === "w" && diff > 0) || (side === "b" && diff < 0)
+      ? `<span class="mat-edge">+${Math.abs(diff)}</span>`
+      : "";
+    return `${capturedBy[side]} ${edge}`;
+  };
+
+  const isFlipped = board.orientation() === "black";
+  topEl.innerHTML = formatSide(isFlipped ? "w" : "b");
+  bottomEl.innerHTML = formatSide(isFlipped ? "b" : "w");
+}
+
+function updateOpeningBanner(reset = false) {
+  const el = document.getElementById("openingBanner");
+  if (!el) return;
+  if (reset || game.history().length === 0) {
+    el.textContent = "";
+    el.classList.add("hidden");
+    return;
+  }
+
+  const name = ChessEngineWrapper.getOpeningName(game.fen());
+  if (name) {
+    el.textContent = name;
+    el.classList.remove("hidden");
+  }
 }
 
 // --- 4. Move List & Post-Game Stockfish Review ---
