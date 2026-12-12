@@ -505,3 +505,30 @@ select,
   font-style: normal;
   font-size: 16px;
 }
+
+.coach-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.coach-card {
+  background-color: var(--bg-input);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 12px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.coach-card:hover {
+  border-color: var(--green-primary);
+}
+
+.coach-card small {
+  color: var(--text-muted);
+}
