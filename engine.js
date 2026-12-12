@@ -27,7 +27,7 @@ const ChessEngineWrapper = (() => {
   };
 
   function getOpeningName(fen) {
-    const shortFen = fen.split(" ").slice(0, 4).join(" ");
+         const shortFen = fen.split(" ").slice(0, 3).join(" ");
     return BOOK_FENS[shortFen] || "";
   }
 
@@ -304,7 +304,7 @@ const ChessEngineWrapper = (() => {
 
   // Classify a move into Brilliant, Great, Book, Good, Mistake, or Blunder
   function classifyMove(moveIndex, fenAfter, cpLoss, prevScoreMover, newScoreMover, moveObj) {
-    const shortFen = fenAfter.split(" ").slice(0, 4).join(" ");
+        const shortFen = fenAfter.split(" ").slice(0, 3).join(" ");
     if (moveIndex < 8 && (Boolean(BOOK_FENS[shortFen]) || (moveIndex < 4 && cpLoss <= 45))) {
       return { label: "Book", cls: "b-book", key: "book" };
     }
