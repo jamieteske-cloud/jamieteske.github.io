@@ -562,7 +562,7 @@ function updateProfileUI() {
   }
 
   const db = getUsersDB();
-  const userObj = db[currentUser] || { games: [], coach: "jamie" };
+  const userObj = db[currentUser] || { games: [], coach: "bill" };
   const games = userObj.games || [];
 
   navUser.textContent = currentUser;
