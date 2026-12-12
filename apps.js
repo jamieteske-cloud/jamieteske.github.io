@@ -128,6 +128,10 @@ function highlightLegalMoves(sq) {
 }
 
 function canMoveSide(turn) {
+  if (!currentUser) {
+    requireLoginGate();
+    return false;
+  }
   if (gameOver) return false;
   const mode = modeSelect.value;
   if (mode.startsWith("bot-")) return turn === "w";
@@ -503,31 +507,68 @@ document.getElementById("joinRoomBtn").onclick = () => {
 function getUsersDB() {
   return JSON.parse(localStorage.getItem("chess_users_db") || "{}");
 }
-
 function saveUsersDB(db) {
   localStorage.setItem("chess_users_db", JSON.stringify(db));
+}
+
+const COACH_INTROS = {
+  bill: "Coach Bill: Start with center pawns and get your king safe.",
+  jamie: "Coach Jamie: Develop fast and punish sloppy moves.",
+  levy: "Coach Levy: Look for checks, captures, and forcing lines."
+};
+
+function requireLoginGate() {
+  const modal = document.getElementById("profileModal");
+  const authSec = document.getElementById("authSection");
+  const coachSec = document.getElementById("coachSetupSection");
+  const histSec = document.getElementById("historySection");
+  const closeBtn = document.getElementById("closeProfileModal");
+  const db = getUsersDB();
+
+  if (!currentUser) {
+    authSec.classList.remove("hidden");
+    coachSec.classList.add("hidden");
+    histSec.classList.add("hidden");
+    closeBtn.classList.add("hidden");
+    modal.classList.remove("hidden");
+    statusEl.textContent = "Log in to play.";
+    return true;
+  }
+
+  if (!db[currentUser]?.coach) {
+    authSec.classList.add("hidden");
+    coachSec.classList.remove("hidden");
+    histSec.classList.add("hidden");
+    closeBtn.classList.add("hidden");
+    modal.classList.remove("hidden");
+    statusEl.textContent = "Choose a coach to start.";
+    return true;
+  }
+
+  closeBtn.classList.remove("hidden");
+  return false;
 }
 
 function updateProfileUI() {
   const navUser = document.getElementById("navUsername");
   const authSec = document.getElementById("authSection");
+  const coachSec = document.getElementById("coachSetupSection");
   const histSec = document.getElementById("historySection");
 
-  if (!currentUser) {
-    navUser.textContent = "Log In";
-    authSec.classList.remove("hidden");
-    histSec.classList.add("hidden");
+  if (requireLoginGate()) {
+    navUser.textContent = currentUser || "Log In";
     return;
   }
 
+  const db = getUsersDB();
+  const userObj = db[currentUser] || { games: [], coach: "jamie" };
+  const games = userObj.games || [];
+
   navUser.textContent = currentUser;
   authSec.classList.add("hidden");
+  coachSec.classList.add("hidden");
   histSec.classList.remove("hidden");
-  document.getElementById("loggedUserDisplay").textContent = currentUser;
-
-  const db = getUsersDB();
-  const userObj = db[currentUser] || { games: [] };
-  const games = userObj.games || [];
+  document.getElementById("loggedUserDisplay").textContent = `${currentUser} · Coach ${userObj.coach}`;
 
   let w = 0, l = 0, d = 0;
   games.forEach((g) => {
@@ -559,6 +600,52 @@ function updateProfileUI() {
   });
 }
 
+document.getElementById("loginSubmitBtn").onclick = () => {
+  const user = document.getElementById("usernameInput").value.trim();
+  const pass = document.getElementById("passwordInput").value.trim();
+  const authMsg = document.getElementById("authMsg");
+
+  if (!user || !pass) {
+    authMsg.textContent = "Please enter both username and password.";
+    return;
+  }
+
+  const db = getUsersDB();
+  if (db[user] && db[user].password !== pass) {
+    authMsg.textContent = "Incorrect password for this account.";
+    return;
+  }
+
+  const isFirstTime = !db[user];
+  if (isFirstTime) db[user] = { password: pass, games: [], coach: null };
+  saveUsersDB(db);
+
+  currentUser = user;
+  localStorage.setItem("chess_active_user", user);
+  authMsg.textContent = "";
+  updateProfileUI();
+  updatePlayerLabels();
+
+  if (!isFirstTime && db[user].coach) {
+    document.getElementById("profileModal").classList.add("hidden");
+    updateStatus();
+  }
+};
+
+document.querySelectorAll(".coach-card").forEach((btn) => {
+  btn.onclick = () => {
+    if (!currentUser) return;
+    const db = getUsersDB();
+    if (!db[currentUser]) return;
+    db[currentUser].coach = btn.dataset.coach;
+    saveUsersDB(db);
+    updateProfileUI();
+    document.getElementById("profileModal").classList.add("hidden");
+    showBotQuote(COACH_INTROS[btn.dataset.coach]);
+    updateStatus();
+  };
+});
+
 function saveGameToProfile(winnerLabel) {
   if (!currentUser || gameSaved || game.history().length === 0) return;
   gameSaved = true;
@@ -582,30 +669,6 @@ function saveGameToProfile(winnerLabel) {
   updateProfileUI();
 }
 
-document.getElementById("loginSubmitBtn").onclick = () => {
-  const user = document.getElementById("usernameInput").value.trim();
-  const pass = document.getElementById("passwordInput").value.trim();
-  const authMsg = document.getElementById("authMsg");
-
-  if (!user || !pass) {
-    authMsg.textContent = "Please enter both username and password.";
-    return;
-  }
-
-  const db = getUsersDB();
-  if (db[user] && db[user].password !== pass) {
-    authMsg.textContent = "Incorrect password for this account.";
-    return;
-  }
-
-  if (!db[user]) db[user] = { password: pass, games: [] };
-  saveUsersDB(db);
-  currentUser = user;
-  localStorage.setItem("chess_active_user", user);
-  authMsg.textContent = "";
-  updateProfileUI();
-  updatePlayerLabels();
-};
 
 document.getElementById("logoutBtn").onclick = () => {
   currentUser = null;
@@ -649,6 +712,8 @@ document.getElementById("navProfile").onclick = () => {
   document.getElementById("profileModal").classList.remove("hidden");
 };
 document.getElementById("closeProfileModal").onclick = () => {
+  const db = getUsersDB();
+  if (!currentUser || !db[currentUser]?.coach) return;
   document.getElementById("profileModal").classList.add("hidden");
 };
 
