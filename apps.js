@@ -223,6 +223,9 @@ function executeMove(from, to, promotion, isRemote = false) {
   if (game.history().length === 1) startClock();
   renderMoveList();
   updateStatus();
+  updateCapturedAndMaterial();
+  updateOpeningBanner();
+
   const mode = modeSelect.value;
   if (mode.startsWith("bot-") && BOT_QUOTES[mode]) {
     if (game.history().length === 1) {
