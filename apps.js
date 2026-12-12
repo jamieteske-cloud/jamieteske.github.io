@@ -513,8 +513,9 @@ function saveUsersDB(db) {
 
 const COACH_INTROS = {
   bill: "Coach Bill: Start with center pawns and get your king safe.",
-  jamie: "Coach Jamie: Develop fast and punish sloppy moves.",
-  levy: "Coach Levy: Look for checks, captures, and forcing lines."
+  mittens: "Coach Mittens: your enemies blood will be spilt.",
+  levy: "Coach Levy: Sack the rook or your queen if you want to impress me.",
+  magnus: "Coach Magnus: Improve your worst piece before forcing things."
 };
 
 function requireLoginGate() {
