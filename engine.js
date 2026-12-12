@@ -334,6 +334,7 @@ const ChessEngineWrapper = (() => {
   return {
     getBotMove,
     evaluatePosition,
-    classifyMove
+    classifyMove,
+    getOpeningName
   };
 })();
