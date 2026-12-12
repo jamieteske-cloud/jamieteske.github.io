@@ -305,7 +305,7 @@ const ChessEngineWrapper = (() => {
   // Classify a move into Brilliant, Great, Book, Good, Mistake, or Blunder
   function classifyMove(moveIndex, fenAfter, cpLoss, prevScoreMover, newScoreMover, moveObj) {
     const shortFen = fenAfter.split(" ").slice(0, 4).join(" ");
-    if (moveIndex < 8 && Boolean(BOOK_FENS[shortFen]) || (moveIndex < 4 && cpLoss <= 45))) {
+    if (moveIndex < 8 && (Boolean(BOOK_FENS[shortFen]) || (moveIndex < 4 && cpLoss <= 45))) {
       return { label: "Book", cls: "b-book", key: "book" };
     }
 
