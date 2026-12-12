@@ -507,8 +507,8 @@ select,
 }
 
 .coach-grid {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
@@ -518,15 +518,25 @@ select,
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
   padding: 12px;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 4px;
 }
 
 .coach-card:hover {
   border-color: var(--green-primary);
+}
+
+.coach-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  object-fit: cover;
+  object-position: top;
+  margin-bottom: 4px;
 }
 
 .coach-card small {
