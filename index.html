@@ -224,6 +224,26 @@
     </div>
   </div>
 
+    <!-- Post-Game Summary Modal -->
+  <div class="modal-backdrop hidden" id="endGameModal">
+    <div class="modal-card">
+      <div class="modal-top">
+        <h3 id="endResultTitle">Victory!</h3>
+        <button class="close-btn" id="closeEndModal">✕</button>
+      </div>
+      <div class="end-coach-row">
+        <img class="coach-avatar" id="endCoachImg" src="IMG_0880.jpeg" alt="Coach" />
+        <p class="end-coach-quote" id="endCoachQuote">Nice tactics!</p>
+      </div>
+      <p class="online-status" id="endReviewProgress">Analyzing moves...</p>
+      <div class="review-counts" id="endReviewCounts"></div>
+      <div class="action-row">
+        <button class="btn-secondary" id="endCloseBtn">View Board</button>
+        <button class="btn-primary" id="endNewGameBtn">New Game</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Promotion Modal -->
   <div class="modal-backdrop hidden" id="promoModal">
     <div class="modal-card promo-card">
