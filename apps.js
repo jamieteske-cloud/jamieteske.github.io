@@ -842,6 +842,15 @@ document.getElementById("closeProfileModal").onclick = () => {
   document.getElementById("profileModal").classList.add("hidden");
 };
 
+document.getElementById("closeEndModal").onclick = () =>
+  document.getElementById("endGameModal").classList.add("hidden");
+document.getElementById("endCloseBtn").onclick = () =>
+  document.getElementById("endGameModal").classList.add("hidden");
+document.getElementById("endNewGameBtn").onclick = () => {
+  document.getElementById("endGameModal").classList.add("hidden");
+  resetGame(true);
+};
+
 document.querySelectorAll(".promo-choices button").forEach((btn) => {
   btn.onclick = () => {
     document.getElementById("promoModal").classList.add("hidden");
