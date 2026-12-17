@@ -308,6 +308,10 @@ function endGame(message, resultLabel) {
   }
 
   saveGameToProfile(resultLabel);
+    const playerColor = mode === "online" ? (myOnlineColor === "w" ? "White" : "Black") : "White";
+  const outcome = resultLabel === "Draw" ? "Draw" : resultLabel === playerColor ? "Win" : "Loss";
+  showEndGamePopup(outcome);
+
 }
 
 
