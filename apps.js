@@ -623,14 +623,14 @@ const COACH_MEDIA = {
   },
   mittens: {
     img: "IMG_0879.jpeg",
-    win: "Meow. Nice tactics, human.",
-    loss: "You almost won... almost. Meow.",
+    win: "Nice tactics, human.",
+    loss: "You almost won... almost.",
     draw: "A draw? Acceptable. For now."
   },
   levy: {
     img: "IMG_0877.jpeg",
     win: "Nice tactics! That looked straight out of a Gotham recap.",
-    loss: "You almost won—check the blunders and run it back.",
+    loss: "don't make me use my laser eyes",
     draw: "Clean hold. No hanging rooks today."
   },
   magnus: {
