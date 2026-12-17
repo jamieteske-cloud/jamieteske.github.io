@@ -808,14 +808,24 @@ modeSelect.onchange = () => resetGame(false);
 timeSelect.onchange = () => resetGame(true);
 reviewBtn.onclick = runGameReview;
 
-document.getElementById("takebackBtn").onclick = () => {
-  if (gameOver || modeSelect.value === "online") return;
-  game.undo();
-  if (modeSelect.value.startsWith("bot-")) game.undo();
-  board.position(game.fen());
-  renderMoveList();
-  updateStatus();
+document.getElementById("resignBtn").onclick = () => {
+  if (gameOver || game.history().length === 0) return;
+
+  const mode = modeSelect.value;
+  if (mode === "online") {
+    const loser = myOnlineColor === "w" ? "White" : "Black";
+    const winner = myOnlineColor === "w" ? "Black" : "White";
+    endGame(`${loser} resigned. ${winner} wins.`, winner);
+  } else if (mode.startsWith("bot-")) {
+    endGame("You resigned. Black wins.", "Black");
+  } else {
+    // Pass & Play: side whose turn it is resigns
+    const loser = game.turn() === "w" ? "White" : "Black";
+    const winner = game.turn() === "w" ? "Black" : "White";
+    endGame(`${loser} resigned. ${winner} wins.`, winner);
+  }
 };
+
 
 const flipBoard = () => {
   board.flip();
