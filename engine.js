@@ -372,14 +372,26 @@ const ChessEngineWrapper = (() => {
 
 
  
-  // Evaluate a single FEN from the side-to-move's perspective (in centipawns)
+   // Evaluate a single FEN from the side-to-move's perspective (in centipawns)
   function evaluatePosition(fen, isFirst) {
     return new Promise((resolve) => {
       const worker = getWorker();
       const turn = fen.split(" ")[1];
       const sign = turn === "w" ? 1 : -1;
 
-      if (!worker) return resolve(fallbackEval(fen) * sign);
+      const quickMaterial = () => {
+        const temp = new Chess(fen);
+        if (temp.in_checkmate()) return -10000;
+        if (temp.in_draw() || temp.in_stalemate()) return 0;
+        const vals = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+        let sum = 0;
+        temp.board().flat().forEach((sq) => {
+          if (sq) sum += sq.color === "w" ? vals[sq.type] : -vals[sq.type];
+        });
+        return sum * sign;
+      };
+
+      if (!worker) return resolve(quickMaterial());
 
       let finished = false;
       let latestCp = null;
@@ -387,9 +399,9 @@ const ChessEngineWrapper = (() => {
       const timer = setTimeout(() => {
         if (!finished) {
           finished = true;
-          resolve(latestCp !== null ? latestCp : fallbackEval(fen) * sign);
+          resolve(latestCp !== null ? latestCp : quickMaterial());
         }
-      }, isFirst ? 3000 : 1100);
+      }, isFirst ? 2500 : 900);
 
       worker.onmessage = (e) => {
         const line = String(e.data);
@@ -405,45 +417,52 @@ const ChessEngineWrapper = (() => {
         } else if (line.startsWith("bestmove") && !finished) {
           finished = true;
           clearTimeout(timer);
-          resolve(latestCp !== null ? latestCp : fallbackEval(fen) * sign);
+          resolve(latestCp !== null ? latestCp : quickMaterial());
         }
       };
 
       worker.postMessage("setoption name Skill Level value 20");
       worker.postMessage(`position fen ${fen}`);
-      worker.postMessage("go depth 10");
+      worker.postMessage("go movetime 350");
     });
   }
 
-  // Classify a move into Brilliant, Great, Book, Good, Mistake, or Blunder
+  // Convert centipawns into win % (0-100) like Chess.com so +34 doesn't break math
+  function cpToWinPct(cp) {
+    const clamped = Math.max(-1500, Math.min(1500, cp));
+    return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamped)) - 1);
+  }
+
+  // Classify a move using Win% drop (fairer early, accurate when ahead)
   function classifyMove(moveIndex, fenAfter, cpLoss, prevScoreMover, newScoreMover, moveObj) {
-        const shortFen = fenAfter.split(" ").slice(0, 3).join(" ");
-    if (moveIndex < 8 && (Boolean(BOOK_FENS[shortFen]) || (moveIndex < 4 && cpLoss <= 45))) {
+    const shortFen = fenAfter.split(" ").slice(0, 3).join(" ");
+    if (moveIndex < 10 && Boolean(BOOK_FENS[shortFen])) {
       return { label: "Book", cls: "b-book", key: "book" };
     }
 
-    const swing = newScoreMover - prevScoreMover;
+    const winBefore = cpToWinPct(prevScoreMover);
+    const winAfter = cpToWinPct(newScoreMover);
+    const winDrop = Math.max(0, winBefore - winAfter);
+    const winGain = winAfter - winBefore;
+
     const isMajorOrMinor = ["q", "r", "b", "n"].includes(moveObj.piece);
     const isPieceSacrifice = !moveObj.captured && isMajorOrMinor && !moveObj.san.includes("#");
 
-    // Brilliant: sound sacrifice (minimal centipawn loss + positive/maintained advantage)
-    if (cpLoss <= 25 && isPieceSacrifice && newScoreMover >= 80 && swing >= 120) {
+    if (winDrop <= 2 && isPieceSacrifice && winAfter >= 60 && winGain >= 8) {
       return { label: "Brilliant !!", cls: "b-brilliant", key: "brilliant" };
     }
-
-    // Great move: only strong move / big positive swing / checkmate
-    if (moveObj.san.includes("#") || (cpLoss <= 25 && swing >= 140)) {
+    if (moveObj.san.includes("#") || (winDrop <= 2 && winGain >= 10)) {
       return { label: "Great !", cls: "b-great", key: "great" };
     }
-
-    if (cpLoss <= 95) {
+    if (winDrop <= 10) {
       return { label: "Good", cls: "b-good", key: "good" };
     }
-    if (cpLoss <= 240) {
+    if (winDrop <= 20) {
       return { label: "Mistake ?", cls: "b-mistake", key: "mistake" };
     }
     return { label: "Blunder ??", cls: "b-blunder", key: "blunder" };
   }
+ 
 
   return {
     getBotMove,
