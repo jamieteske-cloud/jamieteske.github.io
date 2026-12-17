@@ -584,6 +584,34 @@ const COACH_INTROS = {
   magnus: "Coach Magnus: Improve your worst piece before forcing things."
 };
 
+const COACH_MEDIA = {
+  bill: {
+    img: "IMG_0880.jpeg",
+    win: "Nice tactics! You kept your pieces safe and brought it home.",
+    loss: "You almost won—one or two slips turned it around.",
+    draw: "Solid fight! Neither side blinked."
+  },
+  mittens: {
+    img: "IMG_0879.jpeg",
+    win: "Meow. Nice tactics, human.",
+    loss: "You almost won... almost. Meow.",
+    draw: "A draw? Acceptable. For now."
+  },
+  levy: {
+    img: "IMG_0877.jpeg",
+    win: "Nice tactics! That looked straight out of a Gotham recap.",
+    loss: "You almost won—check the blunders and run it back.",
+    draw: "Clean hold. No hanging rooks today."
+  },
+  magnus: {
+    img: "IMG_0878.jpeg",
+    win: "Nice tactics. Clean technique at the end.",
+    loss: "You almost won. Tighten up the endgame.",
+    draw: "Even game. Nothing to complain about."
+  }
+};
+
+
 function requireLoginGate() {
   const modal = document.getElementById("profileModal");
   const authSec = document.getElementById("authSection");
