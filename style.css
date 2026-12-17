@@ -569,3 +569,19 @@ select,
   font-weight: 600;
   border-bottom: 1px solid var(--border-subtle);
 }
+
+.end-coach-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background-color: var(--bg-card);
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+
+.end-coach-quote {
+  font-size: 13px;
+  font-style: italic;
+  color: #f0efed;
+  line-height: 1.35;
+}
