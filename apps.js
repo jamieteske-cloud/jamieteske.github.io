@@ -269,6 +269,32 @@ function updateStatus() {
   }
 }
 
+async function showEndGamePopup(outcome) {
+  const modal = document.getElementById("endGameModal");
+  if (!modal) return;
+
+  const db = getUsersDB();
+  const coachKey = (currentUser && db[currentUser]?.coach) || "bill";
+  const coach = COACH_MEDIA[coachKey] || COACH_MEDIA.bill;
+
+  document.getElementById("endResultTitle").textContent =
+    outcome === "Win" ? "Victory!" : outcome === "Loss" ? "Defeat" : "Draw";
+  document.getElementById("endCoachImg").src = coach.img;
+  document.getElementById("endCoachQuote").textContent =
+    outcome === "Win" ? coach.win : outcome === "Loss" ? coach.loss : coach.draw;
+
+  const progEl = document.getElementById("endReviewProgress");
+  const countsEl = document.getElementById("endReviewCounts");
+  progEl.textContent = "Analyzing moves...";
+  countsEl.innerHTML = "";
+  modal.classList.remove("hidden");
+
+  await runGameReview();
+
+  progEl.textContent = "Match Breakdown";
+  countsEl.innerHTML = document.getElementById("reviewCounts").innerHTML;
+}
+
 function endGame(message, resultLabel) {
   gameOver = true;
   clearInterval(clockInterval);
