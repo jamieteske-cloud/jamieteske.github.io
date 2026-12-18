@@ -248,12 +248,16 @@ body {
   color: #fff;
 }
 
-.b-brilliant { background-color: #1baca6; }
-.b-great     { background-color: #5c8bb0; }
-.b-book      { background-color: #a88865; }
-.b-good      { background-color: #81b64c; }
-.b-mistake   { background-color: #e58f2a; }
-.b-blunder   { background-color: #ca3431; }
+.b-brilliant  { background-color: #1baca6; }
+.b-great      { background-color: #5c8bb0; }
+.b-best       { background-color: #96bc4b; }
+.b-book       { background-color: #a88865; }
+.b-excellent  { background-color: #96bc4b; }
+.b-good       { background-color: #81b64c; }
+.b-inaccuracy { background-color: #f7c631; color: #1a1917; }
+.b-mistake    { background-color: #e58f2a; }
+.b-miss       { background-color: #ff7769; }
+.b-blunder    { background-color: #ca3431; }
 
 /* Review Summary Box */
 .review-summary {
