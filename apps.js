@@ -509,7 +509,18 @@ async function runGameReview() {
     evals.push(await ChessEngineWrapper.evaluatePosition(fens[i], i === 0));
   }
 
-  const counts = { brilliant: 0, great: 0, book: 0, good: 0, mistake: 0, blunder: 0 };
+    const counts = {
+    brilliant: 0,
+    great: 0,
+    best: 0,
+    book: 0,
+    excellent: 0,
+    good: 0,
+    inaccuracy: 0,
+    mistake: 0,
+    miss: 0,
+    blunder: 0
+  };
   for (let i = 0; i < verboseHistory.length; i++) {
     const beforeMover = evals[i];
     const afterMover = -evals[i + 1];
@@ -523,9 +534,13 @@ async function runGameReview() {
   reviewCountsEl.innerHTML = `
     <span class="badge b-brilliant">Brilliant: ${counts.brilliant}</span>
     <span class="badge b-great">Great: ${counts.great}</span>
+    <span class="badge b-best">Best: ${counts.best}</span>
     <span class="badge b-book">Book: ${counts.book}</span>
+    <span class="badge b-excellent">Excellent: ${counts.excellent}</span>
     <span class="badge b-good">Good: ${counts.good}</span>
+    <span class="badge b-inaccuracy">Inaccuracy: ${counts.inaccuracy}</span>
     <span class="badge b-mistake">Mistake: ${counts.mistake}</span>
+    <span class="badge b-miss">Miss: ${counts.miss}</span>
     <span class="badge b-blunder">Blunder: ${counts.blunder}</span>
   `;
   renderMoveList();
