@@ -433,7 +433,7 @@ const ChessEngineWrapper = (() => {
     return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamped)) - 1);
   }
 
-  // Classify a move using Win% drop (fairer early, accurate when ahead)
+  // Classify a move into all 9 Chess.com tiers using Win% change
   function classifyMove(moveIndex, fenAfter, cpLoss, prevScoreMover, newScoreMover, moveObj) {
     const shortFen = fenAfter.split(" ").slice(0, 3).join(" ");
     if (moveIndex < 10 && Boolean(BOOK_FENS[shortFen])) {
@@ -448,21 +448,49 @@ const ChessEngineWrapper = (() => {
     const isMajorOrMinor = ["q", "r", "b", "n"].includes(moveObj.piece);
     const isPieceSacrifice = !moveObj.captured && isMajorOrMinor && !moveObj.san.includes("#");
 
+    // 1. Brilliant (!!) - sound piece sacrifice that gains/keeps a strong advantage
     if (winDrop <= 2 && isPieceSacrifice && winAfter >= 60 && winGain >= 8) {
       return { label: "Brilliant !!", cls: "b-brilliant", key: "brilliant" };
     }
+
+    // 2. Great (!) - checkmate or swings a tight game sharply in your favor
     if (moveObj.san.includes("#") || (winDrop <= 2 && winGain >= 10)) {
       return { label: "Great !", cls: "b-great", key: "great" };
     }
-    if (winDrop <= 10) {
+
+    // 3. Best (★) - engine top choice (virtually zero win% drop)
+    if (winDrop <= 1.2) {
+      return { label: "Best ★", cls: "b-best", key: "best" };
+    }
+
+    // 4. Excellent - very strong move, tiny loss
+    if (winDrop <= 3.5) {
+      return { label: "Excellent", cls: "b-excellent", key: "excellent" };
+    }
+
+    // 5. Good - solid playable move
+    if (winDrop <= 7.5) {
       return { label: "Good", cls: "b-good", key: "good" };
     }
-    if (winDrop <= 20) {
+
+    // 6. Inaccuracy (?!) - slight slip
+    if (winDrop <= 13) {
+      return { label: "Inaccuracy ?!", cls: "b-inaccuracy", key: "inaccuracy" };
+    }
+
+    // 7. Miss - failed to punish an opponent's mistake/blunder while still ahead
+    if (winBefore >= 68 && winAfter >= 52 && winDrop <= 22) {
+      return { label: "Miss", cls: "b-miss", key: "miss" };
+    }
+
+    // 8. Mistake (?) - clear error
+    if (winDrop <= 22) {
       return { label: "Mistake ?", cls: "b-mistake", key: "mistake" };
     }
+
+    // 9. Blunder (??) - game-changing drop
     return { label: "Blunder ??", cls: "b-blunder", key: "blunder" };
   }
- 
 
   return {
     getBotMove,
